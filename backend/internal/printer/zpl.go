@@ -20,12 +20,22 @@ func layoutFor(heightMM int) watchLayout {
 	return watchLayout{30, 30, 3, 100, 20, 56, 162}
 }
 
+// labelLengthDots returns the ^LL value in dots for a label height (mm).
+// The 48x24mm sticker is measured at 22mm, so it uses 176 dots (22 * 8).
+// Other heights use the nominal value of mm * 8.
+func labelLengthDots(heightMM int) int {
+	if heightMM == 24 {
+		return 22 * 8
+	}
+	return heightMM * 8
+}
+
 // GenerateWatchTagZPL builds a ZPL label for a watch/clock barcode sticker.
 // widthMM and heightMM define the physical label size in millimetres.
 // At 203 dpi (8 dpmm), dots = mm * 8.
 func GenerateWatchTagZPL(brand, model, price, serial string, widthMM, heightMM int) string {
 	width := widthMM * 8
-	height := heightMM * 8
+	height := labelLengthDots(heightMM)
 	l := layoutFor(heightMM)
 
 	zpl := fmt.Sprintf(`^XA
@@ -51,7 +61,7 @@ func GenerateWatchTagZPL(brand, model, price, serial string, widthMM, heightMM i
 func GenerateWatchTagZPLPair(brand, model, price, serial1, serial2 string, widthMM, heightMM int) string {
 	stickerWidth := widthMM * 8
 	totalWidth := widthMM * 2 * 8
-	height := heightMM * 8
+	height := labelLengthDots(heightMM)
 	l := layoutFor(heightMM)
 
 	zpl := fmt.Sprintf(`^XA
@@ -89,7 +99,7 @@ func GenerateWatchTagZPLSingleWide(brand, model, price, serial string, widthMM, 
 	if heightMM > 24 {
 		totalWidth = stickerWidth + 10*8
 	}
-	height := heightMM * 8
+	height := labelLengthDots(heightMM)
 	l := layoutFor(heightMM)
 
 	zpl := fmt.Sprintf(`^XA
