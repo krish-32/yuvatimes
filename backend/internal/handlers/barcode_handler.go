@@ -98,10 +98,11 @@ func (h *Handler) PrintZPL(w http.ResponseWriter, r *http.Request) {
 	widthMM, heightMM := parseSize(req.Size)
 	var fullZPL string
 
-	// For 48x24mm and 48x48mm labels, print two stickers side by side per page.
-	// An odd remaining sticker goes on the next page so every page stays the
+	// For 48x24mm and 48x48mm labels (height >= 24mm), print two stickers side
+	// by side per page. An odd remaining sticker goes on the next page as a
+	// double-width page with the sticker on the left, so every page stays the
 	// same size. Barcode size/quality unchanged.
-	if heightMM == 24 || heightMM == 48 {
+	if heightMM >= 24 {
 		for i := 0; i+1 < len(req.Serials); i += 2 {
 			fullZPL += printer.GenerateWatchTagZPLPair(
 				req.Brand,
