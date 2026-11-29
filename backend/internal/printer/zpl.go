@@ -81,6 +81,11 @@ func GenerateWatchTagZPLPair(brand, model, price, serial1, serial2 string, width
 func GenerateWatchTagZPLSingleWide(brand, model, price, serial string, widthMM, heightMM int) string {
 	stickerWidth := widthMM * 8
 	totalWidth := widthMM * 2 * 8
+	if heightMM > 24 {
+		// 48x48mm: keep only a 10mm margin to the right of the sticker
+		// (no large blank area on the next page).
+		totalWidth = stickerWidth + 10*8
+	}
 	height := heightMM * 8
 	l := layoutFor(heightMM)
 
