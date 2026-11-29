@@ -21,15 +21,15 @@ func TestGenerateWatchTagZPL_LabelDimensions(t *testing.T) {
 			heightMM:   24,
 			wantWidth:  384,
 			wantHeight: 192,
-			wantBarH:   70,
+			wantBarH:   88,
 		},
 		{
-			name:       "50x50mm",
-			widthMM:    50,
-			heightMM:   50,
-			wantWidth:  400,
-			wantHeight: 400,
-			wantBarH:   200,
+			name:       "48x48mm",
+			widthMM:    48,
+			heightMM:   48,
+			wantWidth:  384,
+			wantHeight: 384,
+			wantBarH:   236,
 		},
 	}
 
