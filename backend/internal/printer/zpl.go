@@ -15,9 +15,9 @@ func layoutFor(heightMM int) watchLayout {
 	if heightMM > 24 {
 		return watchLayout{50, 50, 3, 236, 20, 84, 330}
 	}
-	// 48x24mm: barcode extended up and down to fill the label height.
+	// 48x24mm: barcode fills the space between the model and serial text.
 	// Bar width (3) is unchanged, so barcode quality is preserved.
-	return watchLayout{30, 30, 3, 118, 20, 46, 164}
+	return watchLayout{30, 30, 3, 100, 20, 56, 162}
 }
 
 // GenerateWatchTagZPL builds a ZPL label for a watch/clock barcode sticker.
