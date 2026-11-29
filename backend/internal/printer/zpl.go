@@ -15,9 +15,11 @@ func layoutFor(heightMM int) watchLayout {
 	if heightMM > 24 {
 		return watchLayout{50, 50, 3, 236, 20, 84, 330}
 	}
-	// 48x24mm: barcode fills the space between the model and serial text.
-	// Bar width (3) is unchanged, so barcode quality is preserved.
-	return watchLayout{30, 30, 3, 100, 20, 56, 162}
+	// 48x24mm (22mm = 176 dots): content spans the full label height.
+	// Top text at 2, barcode at 38 (6-dot gap to text), bottom text at 144
+	// (6-dot gap to barcode), ending at 174. Barcode height and bar width are
+	// unchanged, so barcode quality is preserved.
+	return watchLayout{30, 30, 3, 100, 2, 38, 144}
 }
 
 // labelLengthDots returns the ^LL value in dots for a label height (mm).
