@@ -38,7 +38,7 @@ func TestGenerateWatchTagZPL_SameContentForBothSizes(t *testing.T) {
 	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "SN123456", 50, 25)
 	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "SN123456", 50, 50)
 
-	for _, field := range []string{"TestBrand", "TestModel", "Rs. 1500", "SN123456", storeName} {
+	for _, field := range []string{"TestBrand", "TestModel", "Rs. 1500", storeName} {
 		if !strings.Contains(small, field) {
 			t.Errorf("50x25 label missing field: %s", field)
 		}

@@ -96,13 +96,11 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
 			"%s"+
-			"^FO%d,%d^A0N,%d,%d^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n",
 		leftMarginDots, topY, font, font, half, brand,
 		leftMarginDots+half, topY, font, font, half, model,
 		bars,
-		leftMarginDots, bottomY-font-rowGapDots, font, font, serial,
 		leftMarginDots, bottomY, font, font, half, "Rs. "+price,
 		leftMarginDots+half, bottomY, font, font, half, storeName,
 	)
