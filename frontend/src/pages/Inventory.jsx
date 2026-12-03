@@ -277,7 +277,7 @@ useEffect(() => {
     // Labelary takes the page size in inches; use the exact mm size as decimal
     // inches instead of whole inches, which made the page larger than the label.
     const renderWidthMM = heightMM >= 24 ? widthMM * 2 : widthMM;
-    const renderHeightMM = heightMM === 24 ? 25 : heightMM;
+    const renderHeightMM = heightMM;
     const labelarySize = `${(renderWidthMM / 25.4).toFixed(2)}x${(renderHeightMM / 25.4).toFixed(2)}`;
     return {
       widthMM,
