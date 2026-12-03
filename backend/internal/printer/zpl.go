@@ -2,90 +2,98 @@ package printer
 
 import "fmt"
 
-// GenerateWatchTagZPL builds a ZPL label for a watch/clock barcode sticker.
-// widthMM and heightMM define the physical label size in millimetres.
 // At 203 dpi (8 dpmm), dots = mm * 8.
 //
-// Both 50x25mm and 50x50mm labels use the same content (model, price, barcode,
-// serial). For the larger 50x50mm label the font and barcode are scaled up so
-// the barcode fills the full sticker, while keeping the barcode scannable
-// (module width stays 3).
-func GenerateWatchTagZPL(brand, model, price, serial string, widthMM, heightMM int) string {
-	width := widthMM * 8
-	height := heightMM * 8
+// stickerMarginDots is the 1mm (8 dot) margin kept on every side of a sticker.
+const stickerMarginDots = 8
 
-	// Standard layout values (50x25mm).
-	topFont := 30
-	bottomFont := 30
-	barWidth := 3
-	barcodeHeight := 70
-	topY := 32
-	barcodeY := 68
-	bottomY := 148
+// barcodeGapDots is the gap between a text row and the barcode.
+const barcodeGapDots = 6
 
-	// For 50x50mm, scale up the font and barcode to fill the sticker.
-	if heightMM > 25 {
-		topFont = 50
-		bottomFont = 50
-		barWidth = 3
-		barcodeHeight = 200
-		topY = 40
-		barcodeY = 110
-		bottomY = 330
+// stickerRows returns the vertical layout (in dots, relative to the sticker's
+// top edge) for a sticker of content height h.
+//   - font: text height for the model/price and serial rows.
+//   - topY: top text row.
+//   - barY: top of the barcode, below the top text row.
+//   - barH: barcode height, zoomed to fill the space between the two text rows.
+//   - bottomY: serial text row, ending 1mm above the bottom edge.
+func stickerRows(h int) (font, topY, barY, barH, bottomY int) {
+	font = 30
+	if h >= 300 {
+		font = 50
 	}
-
-	zpl := fmt.Sprintf(`^XA
-^PW%d
-^LL%d
-^FO10,%d^A0N,%d,%d^FB250,1,0,L^FD%s^FS
-^FO0,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS
-^FO10,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS
-^FO10,%d^A0N,%d,%d^FD%s^FS
-^XZ`,
-		width, height,
-		topY, topFont, topFont, model,
-		topY, topFont, topFont, width, "Rs. "+price,
-		barcodeY, barWidth, barcodeHeight, barcodeHeight, serial,
-		bottomY, bottomFont, bottomFont, serial,
-	)
-	return zpl
+	topY = stickerMarginDots
+	bottomY = h - stickerMarginDots - font
+	barY = topY + font + barcodeGapDots
+	barH = bottomY - barcodeGapDots - barY
+	return
 }
 
-// GenerateWatchTagZPLPair builds a ZPL label with two 48x24mm stickers side by
-// side on a single 96x24mm label. Each sticker keeps the standard layout and
-// barcode size/quality (module width 3, height 70, font 30).
-func GenerateWatchTagZPLPair(brand, model, price, serial1, serial2 string) string {
-	zpl := fmt.Sprintf(`^XA
-^PW768
-^LL192
-^FO10,32^A0N,30,30^FB250,1,0,L^FD%s^FS
-^FO0,32^A0N,30,30^FB384,1,0,R^FD%s^FS
-^FO10,68^BY3,3,70^BCN,70,N,N,N^FD%s^FS
-^FO10,148^A0N,30,30^FD%s^FS
-^FO394,32^A0N,30,30^FB250,1,0,L^FD%s^FS
-^FO384,32^A0N,30,30^FB384,1,0,R^FD%s^FS
-^FO394,68^BY3,3,70^BCN,70,N,N,N^FD%s^FS
-^FO394,148^A0N,30,30^FD%s^FS
-^XZ`,
-		model, "Rs. "+price, serial1, serial1,
-		model, "Rs. "+price, serial2, serial2,
-	)
-	return zpl
+// pageHeightDots returns the physical label height (dots) for a page of the
+// given sticker height. 48x24mm stickers sit on a 25mm page and 48x48mm
+// stickers on a 50mm page; other heights use mm * 8.
+func pageHeightDots(heightMM int) int {
+	switch heightMM {
+	case 24:
+		return 25 * 8
+	case 48:
+		return 50 * 8
+	}
+	return heightMM * 8
 }
 
-// GenerateWatchTagZPLSingleWide builds a 96x24mm label with a single sticker
-// on the left half. Used for an odd number of serials so every page stays the
-// same size (96x24mm) and the remaining sticker aligns on the next page.
-func GenerateWatchTagZPLSingleWide(brand, model, price, serial string) string {
-	zpl := fmt.Sprintf(`^XA
-^PW768
-^LL192
-^FO10,32^A0N,30,30^FB250,1,0,L^FD%s^FS
-^FO0,32^A0N,30,30^FB384,1,0,R^FD%s^FS
-^FO10,68^BY3,3,70^BCN,70,N,N,N^FD%s^FS
-^FO10,148^A0N,30,30^FD%s^FS
-^XZ`,
-		model, "Rs. "+price, serial, serial,
+// stickerFields returns the ZPL field commands for one sticker whose top-left
+// corner is at (x, dy) on the page. w and h are the sticker width and content
+// height in dots.
+func stickerFields(x, dy, w, h int, model, price, serial string) string {
+	m := stickerMarginDots
+	font, topY, barY, barH, bottomY := stickerRows(h)
+	return fmt.Sprintf(
+		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
+			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
+			"^FO%d,%d^BY3,3,%d^BCN,%d,N,N,N^FD%s^FS\n"+
+			"^FO%d,%d^A0N,%d,%d^FD%s^FS\n",
+		x+m, dy+topY, font, font, w/2-m, model,
+		x, dy+topY, font, font, w-m, "Rs. "+price,
+		x+m, dy+barY, barH, barH, serial,
+		x+m, dy+bottomY, font, font, serial,
 	)
-	return zpl
+}
+
+// GenerateWatchTagZPL builds a ZPL label for a single watch/clock sticker.
+// widthMM and heightMM define the physical label size in millimetres.
+func GenerateWatchTagZPL(brand, model, price, serial string, widthMM, heightMM int) string {
+	w := widthMM * 8
+	h := heightMM * 8
+	return fmt.Sprintf("^XA\n^PW%d\n^LL%d\n%s^XZ",
+		w, h, stickerFields(0, 0, w, h, model, price, serial))
+}
+
+// GenerateWatchTagZPLPair builds a page with two stickers side by side. The
+// page is two sticker widths wide and pageHeightDots(heightMM) tall, and each
+// sticker is vertically centred on it.
+func GenerateWatchTagZPLPair(brand, model, price, serial1, serial2 string, widthMM, heightMM int) string {
+	w := widthMM * 8
+	h := heightMM * 8
+	page := pageHeightDots(heightMM)
+	dy := (page - h) / 2
+	return fmt.Sprintf("^XA\n^PW%d\n^LL%d\n%s%s^XZ",
+		2*w, page,
+		stickerFields(0, dy, w, h, model, price, serial1),
+		stickerFields(w, dy, w, h, model, price, serial2),
+	)
+}
+
+// GenerateWatchTagZPLSingleWide builds a page two sticker widths wide with a
+// single sticker on the left, used for an odd remaining serial. The page size
+// matches GenerateWatchTagZPLPair so every page is the same size.
+func GenerateWatchTagZPLSingleWide(brand, model, price, serial string, widthMM, heightMM int) string {
+	w := widthMM * 8
+	h := heightMM * 8
+	page := pageHeightDots(heightMM)
+	dy := (page - h) / 2
+	return fmt.Sprintf("^XA\n^PW%d\n^LL%d\n%s^XZ",
+		2*w, page,
+		stickerFields(0, dy, w, h, model, price, serial),
+	)
 }

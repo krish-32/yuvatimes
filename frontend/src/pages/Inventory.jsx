@@ -272,11 +272,13 @@ useEffect(() => {
       heightMM = Number(customHeight) || 24;
     }
 
-    const serialCount = activeWorkflowBatch?.serials?.length || 1;
-    const sideBySide = heightMM === 24 && serialCount >= 2;
-    const renderWidthMM = sideBySide ? widthMM * 2 : widthMM;
-
-    const labelarySize = `${Math.round(renderWidthMM / 25.4)}x${Math.round(heightMM / 25.4)}`;
+    // The backend renders 24mm+ labels as a two-wide page (96mm for 48mm
+    // stickers) with a 25mm page height for 24mm labels (pairPageHeightDots).
+    // Labelary takes the page size in inches; use the exact mm size as decimal
+    // inches instead of whole inches, which made the page larger than the label.
+    const renderWidthMM = heightMM >= 24 ? widthMM * 2 : widthMM;
+    const renderHeightMM = heightMM === 24 ? 25 : heightMM;
+    const labelarySize = `${(renderWidthMM / 25.4).toFixed(2)}x${(renderHeightMM / 25.4).toFixed(2)}`;
     return {
       widthMM,
       heightMM,
