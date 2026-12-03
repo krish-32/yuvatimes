@@ -20,6 +20,11 @@ const rowGapDots = 4
 // from their default positions.
 const shiftDownDots = 1 * dpmm
 
+// maxFontDots caps the text height so text in the half-width boxes does not
+// overlap on taller labels (50x50mm). 33 dots is the size that fits the
+// 50x25mm watch label.
+const maxFontDots = 33
+
 // stickerRows returns the vertical layout (dots, from the label's top edge)
 // for a label h dots tall. The text rows scale with the height, and the
 // barcode takes all the space between them, so the content fills the label
@@ -30,7 +35,7 @@ const shiftDownDots = 1 * dpmm
 //   - barH: barcode height.
 //   - bottomY: serial text row, ending 1mm above the bottom edge.
 func stickerRows(h int) (font, topY, barY, barH, bottomY int) {
-	font = h / 6
+	font = min(h/6, maxFontDots)
 	topY = edgeMarginDots + shiftDownDots
 	barY = topY + font + rowGapDots
 	bottomY = h - edgeMarginDots - font + shiftDownDots
