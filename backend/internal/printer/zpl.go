@@ -5,8 +5,13 @@ import "fmt"
 // At 203 dpi (8 dpmm), dots = mm * 8.
 const dpmm = 8
 
-// stickerMarginDots is the 1mm (8 dot) margin kept on every side of a label.
-const stickerMarginDots = 8
+// Label margins in dots.
+//   - leftMarginDots: 2mm on the start (left) edge.
+//   - edgeMarginDots: 1mm on the right, top and bottom edges.
+const (
+	leftMarginDots = 2 * dpmm
+	edgeMarginDots = 1 * dpmm
+)
 
 // rowGapDots is the gap between a text row and the barcode.
 const rowGapDots = 4
@@ -14,29 +19,34 @@ const rowGapDots = 4
 // stickerRows returns the vertical layout (dots, from the label's top edge)
 // for a label h dots tall. The text rows scale with the height, and the
 // barcode takes all the space between them, so the content fills the label
-// inside the 1mm margins.
+// inside the top and bottom 1mm margins.
 //   - font: text height for the model/price row and the serial row.
 //   - topY: top text row.
 //   - barY: top of the barcode.
 //   - barH: barcode height.
 //   - bottomY: serial text row, ending 1mm above the bottom edge.
 func stickerRows(h int) (font, topY, barY, barH, bottomY int) {
-	m := stickerMarginDots
 	font = h / 6
-	topY = m
+	topY = edgeMarginDots
 	barY = topY + font + rowGapDots
-	bottomY = h - m - font
+	bottomY = h - edgeMarginDots - font
 	barH = bottomY - rowGapDots - barY
 	return
 }
 
-// barModuleWidth returns the largest Code 128 module width (dots) whose barcode
-// still fits between the left and right 1mm margins, so the barcode spans the
-// label width. Code 128 uses 11 modules per character, plus the start (11),
-// check (11) and stop (13) symbols.
+// barcodeModules returns the number of modules in a Code 128 barcode for the
+// serial: 11 per character, plus the start (11), check (11) and stop (13)
+// symbols.
+func barcodeModules(serial string) int {
+	return 11*len(serial) + 35
+}
+
+// barModuleWidth returns the largest integer module width (dots, 1-6) whose
+// barcode still fits between the left and right margins of a w-dot label, so
+// the barcode spans as much of the label width as the margins allow.
 func barModuleWidth(w int, serial string) int {
-	modules := 11*len(serial) + 35
-	b := (w - 2*stickerMarginDots) / modules
+	avail := w - leftMarginDots - edgeMarginDots
+	b := avail / barcodeModules(serial)
 	if b < 1 {
 		b = 1
 	}
@@ -46,22 +56,30 @@ func barModuleWidth(w int, serial string) int {
 	return b
 }
 
+// storeName is printed at the bottom-right corner of every label.
+const storeName = "yuva times"
+
 // labelFields returns the ZPL field commands for one label. The label is
-// w dots wide and h dots tall, and its content sits inside the 1mm margins.
-func labelFields(w, h int, model, price, serial string) string {
-	m := stickerMarginDots
+// w dots wide and h dots tall. Layout:
+//   - top-left: brand, top-right: model
+//   - barcode and serial at the left margin
+//   - bottom-left: price, bottom-right: store name
+func labelFields(w, h int, brand, model, price, serial string) string {
 	font, topY, barY, barH, bottomY := stickerRows(h)
-	half := (w - 2*m) / 2
+	avail := w - leftMarginDots - edgeMarginDots
+	half := avail / 2
 	bw := barModuleWidth(w, serial)
 	return fmt.Sprintf(
 		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
 			"^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n"+
-			"^FO%d,%d^A0N,%d,%d^FD%s^FS\n",
-		m, topY, font, font, half, model,
-		m+half, topY, font, font, half, "Rs. "+price,
-		m, barY, bw, barH, barH, serial,
-		m, bottomY, font, font, serial,
+			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
+			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n",
+		leftMarginDots, topY, font, font, half, brand,
+		leftMarginDots+half, topY, font, font, half, model,
+		leftMarginDots, barY, bw, barH, barH, serial,
+		leftMarginDots, bottomY, font, font, half, "Rs. "+price,
+		leftMarginDots+half, bottomY, font, font, half, storeName,
 	)
 }
 
@@ -72,5 +90,5 @@ func GenerateWatchTagZPL(brand, model, price, serial string, widthMM, heightMM i
 	w := widthMM * dpmm
 	h := heightMM * dpmm
 	return fmt.Sprintf("^XA\n^PW%d\n^LL%d\n%s^XZ",
-		w, h, labelFields(w, h, model, price, serial))
+		w, h, labelFields(w, h, brand, model, price, serial))
 }
