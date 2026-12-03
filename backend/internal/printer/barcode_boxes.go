@@ -7,9 +7,10 @@ import (
 )
 
 // barcodeBoxes draws a Code 128 barcode for serial as ZPL graphic boxes
-// (^GB), scaled so the bars span exactly x..x+width dots, with each bar
-// barH dots tall starting at y. It returns false if the serial cannot be
-// encoded, in which case the caller should fall back to ^BCN.
+// (^GB). Each run of dark modules becomes one bar, and the modules are scaled
+// so the whole symbol spans exactly x..x+width dots. Bars are barH dots tall
+// starting at y. It returns false if the serial cannot be encoded, in which
+// case the caller should fall back to ^BCN.
 func barcodeBoxes(x, y, width, barH int, serial string) (string, bool) {
 	bc, err := code128.Encode(serial)
 	if err != nil {
@@ -21,34 +22,35 @@ func barcodeBoxes(x, y, width, barH int, serial string) (string, bool) {
 		return "", false
 	}
 
-	isDark := func(px int) bool {
-		r, _, _, _ := bc.At(px, b.Min.Y).RGBA()
-		return r < 0x8000
+	dark := make([]bool, mods)
+	for i := 0; i < mods; i++ {
+		r, _, _, _ := bc.At(b.Min.X+i, b.Min.Y).RGBA()
+		dark[i] = r < 0x8000
 	}
 
-	var out string
-	start := -1
-	for i := 0; i <= mods; i++ {
-		dark := i < mods && isDark(b.Min.X+i)
-		if dark && start < 0 {
-			start = i
+	// Map module index m (0..mods) to a dot offset across the full width, so
+	// the first bar starts at x and the last bar ends at x+width.
+	dot := func(m int) int { return x + m*width/mods }
+
+	out := ""
+	for i := 0; i < mods; {
+		if !dark[i] {
+			i++
+			continue
 		}
-		if !dark && start >= 0 {
-			// Map module columns onto the full width so the first and last
-			// bars land exactly on the left and right margins.
-			x0 := x + start*width/mods
-			x1 := x + i*width/mods
-			w := x1 - x0
-			if w < 1 {
-				w = 1
-			}
-			t := w
-			if barH > t {
-				t = barH
-			}
-			out += fmt.Sprintf("^FO%d,%d^GB%d,%d,%d^FS\n", x0, y, w, barH, t)
-			start = -1
+		j := i
+		for j < mods && dark[j] {
+			j++
 		}
+		x0 := dot(i)
+		w := dot(j) - x0
+		if w < 1 {
+			w = 1
+		}
+		// ^GB{width},{height},{border}: a border equal to the width fills the
+		// box solid, so each bar is a solid rectangle of its own width.
+		out += fmt.Sprintf("^FO%d,%d^GB%d,%d,%d^FS\n", x0, y, w, barH, w)
+		i = j
 	}
 	if out == "" {
 		return "", false
