@@ -57,7 +57,7 @@ func barModuleWidth(w int, serial string) int {
 }
 
 // storeName is printed at the bottom-right corner of every label.
-const storeName = "yuva times"
+const storeName = "Yuva Times"
 
 // labelFields returns the ZPL field commands for one label. The label is
 // w dots wide and h dots tall. Layout:

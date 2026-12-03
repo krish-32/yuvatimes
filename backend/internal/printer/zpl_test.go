@@ -16,10 +16,10 @@ func TestGenerateWatchTagZPL_LabelDimensions(t *testing.T) {
 		wantBarH   int
 	}{
 		{
-			name:       "48x24mm",
-			widthMM:    48,
+			name:       "50x24mm",
+			widthMM:    50,
 			heightMM:   24,
-			wantWidth:  384,
+			wantWidth:  400,
 			wantHeight: 192,
 			wantBarH:   104,
 		},
@@ -120,5 +120,20 @@ func TestGenerateWatchTagZPL_SameContentForBothSizes(t *testing.T) {
 		if strings.Contains(large, field) {
 			t.Errorf("unexpected additional detail field: %s", field)
 		}
+	}
+}
+
+func TestBarModuleWidth_50mmWatchLabelIsSharp(t *testing.T) {
+	// 8-char serial = 123 modules. At 3 dots/module the barcode is 369 dots
+	// (~46mm), which is the widest whole-dot module width that fits a
+	// 50mm (400 dot) label with 2mm left and 1mm right margins.
+	const serial = "A1B2C3D4"
+	if got := barModuleWidth(400, serial); got != 3 {
+		t.Errorf("expected module width 3 on 50mm label, got %d", got)
+	}
+
+	zpl := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, 24)
+	if !strings.Contains(zpl, "^BY3,3,") {
+		t.Errorf("expected ^BY3,3, module width in ZPL")
 	}
 }

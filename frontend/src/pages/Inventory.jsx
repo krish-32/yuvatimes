@@ -78,9 +78,9 @@ export default function Inventory() {
   const [sharing, setSharing] = useState(false);
   const [shareSupported] = useState(() => canShareFiles());
 
-  // Label size selection (mm). Presets: 48x24 (watch) and 50x50 (clock),
+  // Label size selection (mm). Presets: 50x24 (watch) and 50x50 (clock),
   // plus a custom size.
-  const [labelSize, setLabelSize] = useState("48x24");
+  const [labelSize, setLabelSize] = useState("50x25");
   const [customWidth, setCustomWidth] = useState(50);
   const [customHeight, setCustomHeight] = useState(25);
 
@@ -93,12 +93,12 @@ export default function Inventory() {
   }, [workflowStep, previewUrl]);
 
   // Clear the previous preview whenever label dimensions change.
-useEffect(() => {
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
-  }
-}, [labelSize, customWidth, customHeight]);
+  useEffect(() => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(null);
+    }
+  }, [labelSize, customWidth, customHeight]);
 
   const { mutateAsync: updateProduct, isPending: isUpdatingProduct } =
     useUpdateProduct();
@@ -259,16 +259,16 @@ useEffect(() => {
 
   // Resolve the selected label size into mm dimensions and a Labelary size string.
   // Labelary expects the size in inches; use whole-inch values (e.g. "2x1",
-  // "2x2") to avoid API failures with decimal sizes. For 48x24mm with 2+ serials,
-  // stickers are printed two per page side by side (96x24mm -> "4x1").
+  // "2x2") to avoid API failures with decimal sizes. For 50x24mm with 2+ serials,
+  // stickers are printed two per page side by side (100x24mm -> "4x1").
   const getLabelSize = useCallback(() => {
-    let widthMM = 48;
+    let widthMM = 50;
     let heightMM = 24;
     if (labelSize === "50x50") {
       widthMM = 50;
       heightMM = 50;
     } else if (labelSize === "custom") {
-      widthMM = Number(customWidth) || 48;
+      widthMM = Number(customWidth) || 50;
       heightMM = Number(customHeight) || 24;
     }
 
@@ -766,7 +766,7 @@ useEffect(() => {
             <span className="text-sm font-semibold">Label Size</span>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { value: "48x24", label: "48×24mm", hint: "Watch" },
+                { value: "50x24", label: "50×24mm", hint: "Watch" },
                 { value: "50x50", label: "50×50mm", hint: "Clock" },
                 { value: "custom", label: "Custom", hint: "Set size" },
               ].map((opt) => (
@@ -843,10 +843,7 @@ useEffect(() => {
         title="Step 2: Confirm Quality & Stock"
         footer={
           <>
-            <GlassButton
-              variant="secondary"
-              onClick={() => setWorkflowStep(1)}
-            >
+            <GlassButton variant="secondary" onClick={() => setWorkflowStep(1)}>
               ← Back
             </GlassButton>
             <GlassButton
