@@ -16,6 +16,10 @@ const (
 // rowGapDots is the gap between a text row and the barcode.
 const rowGapDots = 4
 
+// shiftDownDots moves the top and bottom text rows and the barcode 1mm down
+// from their default positions.
+const shiftDownDots = 1 * dpmm
+
 // stickerRows returns the vertical layout (dots, from the label's top edge)
 // for a label h dots tall. The text rows scale with the height, and the
 // barcode takes all the space between them, so the content fills the label
@@ -27,9 +31,9 @@ const rowGapDots = 4
 //   - bottomY: serial text row, ending 1mm above the bottom edge.
 func stickerRows(h int) (font, topY, barY, barH, bottomY int) {
 	font = h / 6
-	topY = edgeMarginDots
+	topY = edgeMarginDots + shiftDownDots
 	barY = topY + font + rowGapDots
-	bottomY = h - edgeMarginDots - font
+	bottomY = h - edgeMarginDots - font + shiftDownDots
 	barH = bottomY - rowGapDots - barY
 	return
 }

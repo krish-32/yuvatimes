@@ -139,7 +139,7 @@ func TestBarModuleWidth_50mmWatchLabelIsSharp(t *testing.T) {
 
 	// 123 modules * 3 dots = 369 dots; (400 - 369) / 2 = 15 dots of
 	// horizontal offset, so the barcode is centered on the label.
-	if !strings.Contains(zpl, "^FO15,45^BY3,3,") {
-		t.Errorf("expected barcode centered at x=15, y=45 in ZPL")
+	if !strings.Contains(zpl, "^FO15,53^BY3,3,") {
+		t.Errorf("expected barcode centered at x=15, y=53 in ZPL")
 	}
 }
