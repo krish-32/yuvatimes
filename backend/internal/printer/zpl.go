@@ -69,6 +69,8 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	avail := w - leftMarginDots - edgeMarginDots
 	half := avail / 2
 	bw := barModuleWidth(w, serial)
+	// Center the barcode horizontally on the label.
+	barX := (w - bw*barcodeModules(serial)) / 2
 	return fmt.Sprintf(
 		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
@@ -77,7 +79,7 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n",
 		leftMarginDots, topY, font, font, half, brand,
 		leftMarginDots+half, topY, font, font, half, model,
-		leftMarginDots, barY, bw, barH, barH, serial,
+		barX, barY, bw, barH, barH, serial,
 		leftMarginDots, bottomY, font, font, half, "Rs. "+price,
 		leftMarginDots+half, bottomY, font, font, half, storeName,
 	)
