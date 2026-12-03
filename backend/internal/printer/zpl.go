@@ -11,6 +11,9 @@ const dpmm = 8
 const (
 	leftMarginDots = 2 * dpmm
 	edgeMarginDots = 1 * dpmm
+	// barcodeRightMarginDots is the right-side margin the barcode may use.
+	// It is 0 so the barcode can extend to the right edge of the label.
+	barcodeRightMarginDots = 0
 )
 
 // rowGapDots is the gap between a text row and the barcode.
@@ -54,7 +57,7 @@ func barcodeModules(serial string) int {
 // barcode still fits between the left and right margins of a w-dot label, so
 // the barcode spans as much of the label width as the margins allow.
 func barModuleWidth(w int, serial string) int {
-	avail := w - leftMarginDots - edgeMarginDots
+	avail := w - leftMarginDots - barcodeRightMarginDots
 	b := avail / barcodeModules(serial)
 	if b < 1 {
 		b = 1
@@ -77,18 +80,29 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	font, topY, barY, barH, bottomY := stickerRows(h)
 	avail := w - leftMarginDots - edgeMarginDots
 	half := avail / 2
-	bw := barModuleWidth(w, serial)
-	// Center the barcode horizontally on the label.
-	barX := (w - bw*barcodeModules(serial)) / 2
+	// Draw the barcode as graphic boxes spanning the full width between the
+	// left and right margins. Fall back to the standard ^BCN barcode only if
+	// the serial cannot be encoded.
+	var bars string
+	if boxes, ok := barcodeBoxes(leftMarginDots, barY, avail, barH, serial); ok {
+		bars = boxes
+	} else {
+		bw := barModuleWidth(w, serial)
+		bars = fmt.Sprintf("^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n",
+			leftMarginDots, barY, bw, barH, barH, serial)
+	}
+
 	return fmt.Sprintf(
 		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
-			"^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n"+
+			"%s"+
+			"^FO%d,%d^A0N,%d,%d^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n",
 		leftMarginDots, topY, font, font, half, brand,
 		leftMarginDots+half, topY, font, font, half, model,
-		barX, barY, bw, barH, barH, serial,
+		bars,
+		leftMarginDots, bottomY-font-rowGapDots, font, font, serial,
 		leftMarginDots, bottomY, font, font, half, "Rs. "+price,
 		leftMarginDots+half, bottomY, font, font, half, storeName,
 	)

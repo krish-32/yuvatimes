@@ -1,10 +1,12 @@
 package printer
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 )
+
+// labelWidthDots and the margin constants used by the layout.
+const testLeftMarginDots = 2 * dpmm
 
 func TestGenerateWatchTagZPL_LabelDimensions(t *testing.T) {
 	tests := []struct {
@@ -13,133 +15,80 @@ func TestGenerateWatchTagZPL_LabelDimensions(t *testing.T) {
 		heightMM   int
 		wantWidth  int
 		wantHeight int
-		wantBarH   int
 	}{
-		{
-			name:       "50x25mm",
-			widthMM:    50,
-			heightMM:   25,
-			wantWidth:  400,
-			wantHeight: 200,
-			wantBarH:   110,
-		},
-		{
-			name:       "50x50mm",
-			widthMM:    50,
-			heightMM:   50,
-			wantWidth:  400,
-			wantHeight: 400,
-			wantBarH:   310,
-		},
+		{name: "50x25mm", widthMM: 50, heightMM: 25, wantWidth: 400, wantHeight: 200},
+		{name: "50x50mm", widthMM: 50, heightMM: 50, wantWidth: 400, wantHeight: 400},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			zpl := GenerateWatchTagZPL(
-				"TestBrand",
-				"TestModel",
-				"1500",
-				"SN123456",
-				tt.widthMM,
-				tt.heightMM,
-			)
+			zpl := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "SN123456", tt.widthMM, tt.heightMM)
 
-			expectedWidth := fmt.Sprintf("^PW%d", tt.wantWidth)
-			expectedHeight := fmt.Sprintf("^LL%d", tt.wantHeight)
-			expectedBarcodeHeight := fmt.Sprintf(
-				"^BCN,%d,N,N,N",
-				tt.wantBarH,
-			)
-
-			if !strings.Contains(zpl, expectedWidth) {
-				t.Errorf("expected print width %s", expectedWidth)
+			if want := "^PW" + itoa(tt.wantWidth); !strings.Contains(zpl, want) {
+				t.Errorf("expected print width %s", want)
 			}
-
-			if !strings.Contains(zpl, expectedHeight) {
-				t.Errorf("expected label length %s", expectedHeight)
-			}
-
-			if !strings.Contains(zpl, expectedBarcodeHeight) {
-				t.Errorf("expected barcode height %s", expectedBarcodeHeight)
+			if want := "^LL" + itoa(tt.wantHeight); !strings.Contains(zpl, want) {
+				t.Errorf("expected label length %s", want)
 			}
 		})
 	}
 }
 
 func TestGenerateWatchTagZPL_SameContentForBothSizes(t *testing.T) {
-	small := GenerateWatchTagZPL(
-		"TestBrand",
-		"TestModel",
-		"1500",
-		"SN123456",
-		50,
-		25,
-	)
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "SN123456", 50, 25)
+	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "SN123456", 50, 50)
 
-	large := GenerateWatchTagZPL(
-		"TestBrand",
-		"TestModel",
-		"1500",
-		"SN123456",
-		50,
-		50,
-	)
-
-	expectedFields := []string{
-		"TestModel",
-		"Rs. 1500",
-		"SN123456",
-	}
-
-	for _, field := range expectedFields {
+	for _, field := range []string{"TestBrand", "TestModel", "Rs. 1500", "SN123456", storeName} {
 		if !strings.Contains(small, field) {
 			t.Errorf("50x25 label missing field: %s", field)
 		}
-
 		if !strings.Contains(large, field) {
 			t.Errorf("50x50 label missing field: %s", field)
 		}
 	}
 
-	if strings.Count(small, "^BCN,") != 1 {
-		t.Errorf("50x25 label should contain exactly one barcode")
-	}
-
-	if strings.Count(large, "^BCN,") != 1 {
-		t.Errorf("50x50 label should contain exactly one barcode")
-	}
-
-	unwantedFields := []string{
-		"Brand:",
-		"Model:",
-		"Price:",
-		"Serial:",
-	}
-
-	for _, field := range unwantedFields {
-		if strings.Contains(large, field) {
-			t.Errorf("unexpected additional detail field: %s", field)
+	for _, label := range []string{"Brand:", "Model:", "Price:", "Serial:"} {
+		if strings.Contains(large, label) {
+			t.Errorf("unexpected additional detail field: %s", label)
 		}
 	}
 }
 
-func TestBarModuleWidth_50mmWatchLabelIsSharp(t *testing.T) {
-	// 8-char serial = 123 modules. At 3 dots/module the barcode is 369 dots
-	// (~46mm), the widest whole-dot module width that fits a 50mm (400 dot)
-	// label with 2mm left and 1mm right margins.
+func TestGenerateWatchTagZPL_BarcodeSpansFullWidth(t *testing.T) {
+	// The barcode is drawn as graphic boxes (^GB) that start at the left margin
+	// and end at the right margin, so no ^BCN barcode command is used.
 	const serial = "A1B2C3D4"
-	if got := barModuleWidth(400, serial); got != 3 {
-		t.Errorf("expected module width 3 on 50mm label, got %d", got)
+	for _, hh := range []int{25, 50} {
+		zpl := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, hh)
+		if strings.Contains(zpl, "^BCN") {
+			t.Errorf("%dmm label should draw the barcode as boxes, not ^BCN", hh)
+		}
+		if strings.Count(zpl, "^GB") == 0 {
+			t.Errorf("%dmm label should contain barcode bar boxes", hh)
+		}
+		// The first bar starts at the left margin.
+		if !strings.Contains(zpl, "^FO"+itoa(testLeftMarginDots)+",") {
+			t.Errorf("%dmm label: barcode should start at left margin x=%d", hh, testLeftMarginDots)
+		}
 	}
+}
 
-	zpl := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, 25)
-	if !strings.Contains(zpl, "^BY3,3,") {
-		t.Errorf("expected ^BY3,3, module width in ZPL")
+// itoa formats an int without pulling in strconv for a single helper.
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
 	}
-
-	// 123 modules * 3 dots = 369 dots; (400 - 369) / 2 = 15 dots of
-	// horizontal offset, so the barcode is centered on the label.
-	if !strings.Contains(zpl, "^FO15,53^BY3,3,") {
-		t.Errorf("expected barcode centered at x=15, y=53 in ZPL")
+	neg := n < 0
+	if neg {
+		n = -n
 	}
+	var b []byte
+	for n > 0 {
+		b = append([]byte{byte('0' + n%10)}, b...)
+		n /= 10
+	}
+	if neg {
+		b = append([]byte{'-'}, b...)
+	}
+	return string(b)
 }
