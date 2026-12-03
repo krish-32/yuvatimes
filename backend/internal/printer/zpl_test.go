@@ -16,12 +16,12 @@ func TestGenerateWatchTagZPL_LabelDimensions(t *testing.T) {
 		wantBarH   int
 	}{
 		{
-			name:       "48x24mm",
-			widthMM:    48,
-			heightMM:   24,
-			wantWidth:  384,
-			wantHeight: 192,
-			wantBarH:   104,
+			name:       "50x25mm",
+			widthMM:    50,
+			heightMM:   25,
+			wantWidth:  400,
+			wantHeight: 200,
+			wantBarH:   70,
 		},
 		{
 			name:       "50x50mm",
@@ -29,7 +29,7 @@ func TestGenerateWatchTagZPL_LabelDimensions(t *testing.T) {
 			heightMM:   50,
 			wantWidth:  400,
 			wantHeight: 400,
-			wantBarH:   244,
+			wantBarH:   200,
 		},
 	}
 
@@ -72,8 +72,8 @@ func TestGenerateWatchTagZPL_SameContentForBothSizes(t *testing.T) {
 		"TestModel",
 		"1500",
 		"SN123456",
-		48,
-		24,
+		50,
+		25,
 	)
 
 	large := GenerateWatchTagZPL(
