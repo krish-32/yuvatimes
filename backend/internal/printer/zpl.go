@@ -122,6 +122,11 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 			leftMargin, barY, bw, barH, barH, serial)
 	}
 
+	storeFont := font
+	if w == 400 && h == 400 {
+		storeFont = 34
+	}
+
 	return fmt.Sprintf(
 		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
@@ -132,7 +137,7 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		leftMargin+half, topY, font, font, half, model,
 		bars,
 		leftMargin, bottomY, font, font, half, "Rs. "+price,
-		leftMargin+half, bottomY, font, font, half, storeName,
+		leftMargin+half, bottomY, storeFont, storeFont, half, storeName,
 	)
 }
 

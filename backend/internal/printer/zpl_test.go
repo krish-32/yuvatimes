@@ -98,6 +98,18 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	}
 }
 
+func TestGenerateWatchTagZPL_StoreNameFontIsIsolated(t *testing.T) {
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 25)
+	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 50)
+
+	if !strings.Contains(small, "^A0N,33,33^FB"+itoa(188)+",1,0,R^FD"+storeName+"^FS") {
+		t.Error("50x25 store name font should remain unchanged")
+	}
+	if !strings.Contains(large, "^A0N,34,34^FB"+itoa(172)+",1,0,R^FD"+storeName+"^FS") {
+		t.Error("50x50 store name should use the smaller 34-dot font")
+	}
+}
+
 // itoa formats an int without pulling in strconv for a single helper.
 func itoa(n int) string {
 	if n == 0 {
