@@ -32,10 +32,11 @@ const maxFontDots = 33
 // labels.  The 50x25mm label continues to use leftMarginDots and edgeMarginDots.
 const squareLabelMarginDots = 3 * dpmm
 
-// squareLeftMarginDots and squareRightMarginDots isolate the larger sticker's
-// 2mm-added side margins from the established 50x25mm margins.
+// squareLeftMarginDots gives the 50x50mm label an extra 1mm left margin
+// beyond the existing 2mm margin increase.  squareRightMarginDots retains
+// the 50x50mm right-side margin from the previous layout.
 const (
-	squareLeftMarginDots  = 4 * dpmm
+	squareLeftMarginDots  = 5 * dpmm
 	squareRightMarginDots = 3 * dpmm
 )
 
@@ -46,9 +47,9 @@ func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
 	if w == 400 && h == 400 {
 		font = 40
 		topY = squareLabelMarginDots
-		barY = topY + font + rowGapDots + dpmm
+		barY = topY + font + rowGapDots + dpmm + dpmm/2
 		bottomY = h - squareLabelMarginDots - font
-		barH = bottomY - rowGapDots - barY - dpmm
+		barH = bottomY - rowGapDots - barY - dpmm - dpmm/2
 		if barH < 1 {
 			barH = 1
 		}

@@ -90,11 +90,14 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 		t.Error("50x25 label unexpectedly received 50x50 left margin")
 	}
 
-	if !strings.Contains(large, "^FO32,24^A0N,40,40") {
-		t.Error("50x50 label should use 4mm left/top margin and 40-dot text")
+	if !strings.Contains(large, "^FO40,24^A0N,40,40") {
+		t.Error("50x50 label should use 5mm left/top margin and 40-dot text")
 	}
-	if !strings.Contains(large, "^FO32,76^GB") {
-		t.Error("50x50 barcode should start below the larger top text row")
+	if !strings.Contains(large, "^FO40,80^GB") {
+		t.Error("50x50 barcode should use the reduced-height 50x50 layout")
+	}
+	if !strings.Contains(large, ",240,") {
+		t.Error("50x50 barcode should retain the new 240-dot height")
 	}
 }
 
@@ -105,7 +108,7 @@ func TestGenerateWatchTagZPL_StoreNameFontIsIsolated(t *testing.T) {
 	if !strings.Contains(small, "^A0N,33,33^FB"+itoa(188)+",1,0,R^FD"+storeName+"^FS") {
 		t.Error("50x25 store name font should remain unchanged")
 	}
-	if !strings.Contains(large, "^A0N,34,34^FB"+itoa(172)+",1,0,R^FD"+storeName+"^FS") {
+	if !strings.Contains(large, "^A0N,34,34^FB"+itoa(168)+",1,0,R^FD"+storeName+"^FS") {
 		t.Error("50x50 store name should use the smaller 34-dot font")
 	}
 }
