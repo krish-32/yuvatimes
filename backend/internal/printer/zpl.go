@@ -136,7 +136,9 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	storeWidth := half
 	storeAlignment := "R"
 	storeX := leftMargin + half
+	amountAlignment := "L"
 	if w == 400 && h == 400 {
+		amountAlignment = "C"
 		storeFont = font
 		amountFont = 72
 		amountWidth = avail
@@ -151,12 +153,12 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
 			"%s"+
-			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
+			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,%s^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,%s^FD%s^FS\n",
 		leftMargin, topY, font, font, half, brand,
 		leftMargin+half, topY, font, font, half, model,
 		bars,
-		leftMargin, amountY, amountFont, amountFont, amountWidth, "Rs. "+price,
+		leftMargin, amountY, amountFont, amountFont, amountWidth, amountAlignment, "Rs. "+price,
 		storeX, storeY, storeFont, storeFont, storeWidth, storeAlignment, storeName,
 	)
 }
