@@ -47,11 +47,10 @@ func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
 	if w == 400 && h == 400 {
 		font = 40
 		topY = squareLabelMarginDots
-		barY = topY + font + rowGapDots + dpmm + dpmm/2
+		barY = topY + font + rowGapDots + dpmm
 		bottomY = h - squareLabelMarginDots - font
-		// The 50x50mm barcode currently has 240 dots of height; 70% is 168.
-		// This 30% reduction is isolated to the 50x50mm layout.
-		barH = 240 * 70 / 100
+		// Restore the original 50x50mm barcode height.
+		barH = 240
 		if barH < 1 {
 			barH = 1
 		}
@@ -110,13 +109,10 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	half := avail / 2
 	var bars string
 	if w == 400 && h == 400 {
-		if boxes, ok := barcodeBoxesClean(leftMargin, barY, avail, barH, serial); ok {
-			bars = boxes
-		} else {
-			bw := barModuleWidth(w, serial)
-			bars = fmt.Sprintf("^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n",
-				leftMargin, barY, bw, barH, barH, serial)
-		}
+		// Native ZPL Code 128 is more reliable to scan than graphic boxes.
+		// Keep a 2-dot module width and the printer's quiet zones.
+		bars = fmt.Sprintf("^FO%d,%d^BY2,3,%d^BCN,%d,Y,N,N,N^FD%s^FS\n",
+			leftMargin, barY, barH, barH, serial)
 	} else if boxes, ok := barcodeBoxes(leftMargin, barY, avail, barH, serial); ok {
 		bars = boxes
 	} else {

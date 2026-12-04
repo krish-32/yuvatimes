@@ -55,27 +55,18 @@ func TestGenerateWatchTagZPL_SameContentForBothSizes(t *testing.T) {
 }
 
 func TestGenerateWatchTagZPL_BarcodeSpansFullWidth(t *testing.T) {
-	// The barcode is drawn as graphic boxes (^GB) that start at the left margin
-	// and end at the right margin, so no ^BCN barcode command is used.
 	const serial = "A1B2C3D4"
-	for _, hh := range []int{25, 50} {
-		zpl := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, hh)
-		if strings.Contains(zpl, "^BCN") {
-			t.Errorf("%dmm label should draw the barcode as boxes, not ^BCN", hh)
-		}
-		if strings.Count(zpl, "^GB") == 0 {
-			t.Errorf("%dmm label should contain barcode bar boxes", hh)
-		}
-		// The first bar starts at the left margin.
-		// The 50x25mm label keeps the original 2mm left margin; the 50x50mm
-		// label uses the new 4mm left margin after the 2mm increase.
-		wantLeft := testLeftMarginDots
-		if hh == 50 {
-			wantLeft = squareLeftMarginDots
-		}
-		if !strings.Contains(zpl, "^FO"+itoa(wantLeft)+",") {
-			t.Errorf("%dmm label: barcode should start at left margin x=%d", hh, wantLeft)
-		}
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, 25)
+	if strings.Contains(small, "^BCN") {
+		t.Error("50x25mm label should keep its existing graphic barcode rendering")
+	}
+	if strings.Count(small, "^GB") == 0 {
+		t.Error("50x25mm label should contain barcode bar boxes")
+	}
+
+	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, 50)
+	if !strings.Contains(large, "^BCN") {
+		t.Error("50x50mm label should use native ZPL Code 128")
 	}
 }
 
@@ -93,11 +84,11 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if !strings.Contains(large, "^FO40,24^A0N,40,40") {
 		t.Error("50x50 label should use 5mm left/top margin and 40-dot text")
 	}
-	if !strings.Contains(large, "^FO40,80^GB") {
-		t.Error("50x50 barcode should use the reduced-height 50x50 layout")
+	if !strings.Contains(large, "^FO40,76^BY") {
+		t.Error("50x50 barcode should use the restored original vertical position")
 	}
-	if !strings.Contains(large, ",168,") {
-		t.Error("50x50 barcode should be 30% smaller: 168 dots from 240 dots")
+	if !strings.Contains(large, "^BY2,3,240^BCN,240,Y,N,N,N") {
+		t.Error("50x50 barcode should use the restored 240-dot native height")
 	}
 }
 
@@ -110,6 +101,32 @@ func TestGenerateWatchTagZPL_StoreNameFontIsIsolated(t *testing.T) {
 	}
 	if !strings.Contains(large, "^A0N,34,34^FB"+itoa(168)+",1,0,R^FD"+storeName+"^FS") {
 		t.Error("50x50 store name should use the smaller 34-dot font")
+	}
+}
+
+func TestGenerateWatchTagZPL_BarcodeRenderingIsIsolated(t *testing.T) {
+	const serial = "A1B2C3D4"
+
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, 25)
+	if strings.Contains(small, "^BCN") {
+		t.Error("50x25mm label should keep its existing graphic barcode rendering")
+	}
+	if strings.Count(small, "^GB") == 0 {
+		t.Error("50x25mm label should contain barcode bar boxes")
+	}
+	if !strings.Contains(small, "^FO"+itoa(testLeftMarginDots)+",") {
+		t.Errorf("50x25mm label should keep left margin x=%d", testLeftMarginDots)
+	}
+
+	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", serial, 50, 50)
+	if !strings.Contains(large, "^BCN") {
+		t.Error("50x50mm label should use native ZPL Code 128")
+	}
+	if strings.Contains(large, "^GB") {
+		t.Error("50x50mm label should not use graphic barcode boxes")
+	}
+	if !strings.Contains(large, "^BY2,3,240^BCN,240,Y,N,N,N") {
+		t.Error("50x50mm barcode should use native 240-dot Code 128")
 	}
 }
 
