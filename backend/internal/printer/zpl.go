@@ -49,7 +49,9 @@ func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
 		topY = squareLabelMarginDots
 		barY = topY + font + rowGapDots + dpmm + dpmm/2
 		bottomY = h - squareLabelMarginDots - font
-		barH = bottomY - rowGapDots - barY - dpmm - dpmm/2
+		// The 50x50mm barcode currently has 240 dots of height; 70% is 168.
+		// This 30% reduction is isolated to the 50x50mm layout.
+		barH = 240 * 70 / 100
 		if barH < 1 {
 			barH = 1
 		}

@@ -96,8 +96,8 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if !strings.Contains(large, "^FO40,80^GB") {
 		t.Error("50x50 barcode should use the reduced-height 50x50 layout")
 	}
-	if !strings.Contains(large, ",240,") {
-		t.Error("50x50 barcode should retain the new 240-dot height")
+	if !strings.Contains(large, ",168,") {
+		t.Error("50x50 barcode should be 30% smaller: 168 dots from 240 dots")
 	}
 }
 
