@@ -92,8 +92,8 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if !strings.Contains(large, ",110,") {
 		t.Error("50x50 barcode should use the same 110-dot height as 50x25mm")
 	}
-	if !strings.Contains(large, "^FO40,248^A0N,80,80") {
-		t.Error("50x50 rupees amount should be 80 dots")
+	if !strings.Contains(large, "^FO40,248^A0N,80,80^FB336,1,0,L") {
+		t.Error("50x50 rupees amount should use the full content width and 80-dot font")
 	}
 	if !strings.Contains(large, "^FO208,352^A0N,24,24") {
 		t.Error("50x50 Yuva Times should appear below the rupees amount")

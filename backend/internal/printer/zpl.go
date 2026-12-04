@@ -127,11 +127,13 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 
 	storeFont := font
 	amountFont := font
+	amountWidth := half
 	amountY := bottomY
 	storeY := bottomY
 	if w == 400 && h == 400 {
 		storeFont = 24
 		amountFont = 80
+		amountWidth = avail
 		amountY = 248
 		storeY = 352
 	}
@@ -145,7 +147,7 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		leftMargin, topY, font, font, half, brand,
 		leftMargin+half, topY, font, font, half, model,
 		bars,
-		leftMargin, amountY, amountFont, amountFont, half, "Rs. "+price,
+		leftMargin, amountY, amountFont, amountFont, amountWidth, "Rs. "+price,
 		leftMargin+half, storeY, storeFont, storeFont, half, storeName,
 	)
 }
