@@ -109,13 +109,16 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	half := avail / 2
 	var bars string
 	if w == 400 && h == 400 {
-		// Replicate the successfully scanning 50x25mm graphic-box renderer.
-		if boxes, ok := barcodeBoxes(leftMargin, barY, avail, barH, serial); ok {
+		// Copy the proven 50x25mm barcode geometry exactly: 376-dot width,
+		// 110-dot height, and 16-dot left origin. Only the 50x50mm label uses
+		// this alternate barcode call; 50x25mm remains on its original path.
+		const referenceBarcodeWidthDots = 376
+		const referenceBarcodeHeightDots = 110
+		if boxes, ok := barcodeBoxes(leftMarginDots, barY, referenceBarcodeWidthDots, referenceBarcodeHeightDots, serial); ok {
 			bars = boxes
 		} else {
-			bw := barModuleWidth(w, serial)
 			bars = fmt.Sprintf("^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n",
-				leftMargin, barY, bw, barH, barH, serial)
+				leftMarginDots, barY, barModuleWidth(400, serial), referenceBarcodeHeightDots, referenceBarcodeHeightDots, serial)
 		}
 	} else if boxes, ok := barcodeBoxes(leftMargin, barY, avail, barH, serial); ok {
 		bars = boxes

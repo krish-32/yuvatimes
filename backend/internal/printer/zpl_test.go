@@ -86,8 +86,8 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if !strings.Contains(large, "^FO40,24^A0N,40,40") {
 		t.Error("50x50 label should retain 5mm left/top margin and 40-dot brand/model text")
 	}
-	if !strings.Contains(large, "^FO40,76^GB") {
-		t.Error("50x50 barcode should use the proven 50x25mm graphic renderer")
+	if !strings.Contains(large, "^FO16,76^GB") {
+		t.Error("50x50 barcode should use the 50x25mm 16-dot left origin")
 	}
 	if !strings.Contains(large, ",110,") {
 		t.Error("50x50 barcode should use the same 110-dot height as 50x25mm")
