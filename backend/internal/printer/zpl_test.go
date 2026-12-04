@@ -92,11 +92,11 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if !strings.Contains(large, ",110,") {
 		t.Error("50x50 barcode should use the same 110-dot height as 50x25mm")
 	}
-	if !strings.Contains(large, "^FO40,248^A0N,80,80^FB336,1,0,L") {
-		t.Error("50x50 rupees amount should use the full content width and 80-dot font")
+	if !strings.Contains(large, "^FO40,248^A0N,72,72^FB336,1,0,L") {
+		t.Error("50x50 rupees amount should use the full content width and reduced 72-dot font")
 	}
-	if !strings.Contains(large, "^FO208,352^A0N,24,24") {
-		t.Error("50x50 Yuva Times should appear below the rupees amount")
+	if !strings.Contains(large, "^FO40,352^A0N,40,40^FB336,1,0,C^FD"+storeName+"^FS") {
+		t.Error("50x50 Yuva Times should match the 40-dot name text size and be horizontally centered")
 	}
 }
 
@@ -104,11 +104,14 @@ func TestGenerateWatchTagZPL_StoreNameFontIsIsolated(t *testing.T) {
 	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 25)
 	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 50)
 
-	if !strings.Contains(small, "^A0N,33,33^FB"+itoa(188)+",1,0,R^FD"+storeName+"^FS") {
-		t.Error("50x25 store name font should remain unchanged")
+	if !strings.Contains(small, "^FO16,167^A0N,33,33^FB188,1,0,L^FD") {
+		t.Error("50x25 price font and layout should remain unchanged")
 	}
-	if !strings.Contains(large, "^A0N,24,24^FB"+itoa(168)+",1,0,R^FD"+storeName+"^FS") {
-		t.Error("50x50 store name should use the lower 24-dot text")
+	if !strings.Contains(small, "^A0N,33,33^FB"+itoa(188)+",1,0,R^FD"+storeName+"^FS") {
+		t.Error("50x25 store name font and alignment should remain unchanged")
+	}
+	if !strings.Contains(large, "^A0N,40,40^FB"+itoa(336)+",1,0,C^FD"+storeName+"^FS") {
+		t.Error("50x50 store name should match the 40-dot brand/model text and be centered")
 	}
 }
 
