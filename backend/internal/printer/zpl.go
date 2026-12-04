@@ -140,8 +140,8 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		storeFont = font
 		amountFont = 72
 		amountWidth = avail
-		amountY = 248
-		storeY = 352
+		amountY = 240
+		storeY = 360
 		storeWidth = avail
 		storeAlignment = "C"
 		storeX = leftMargin
