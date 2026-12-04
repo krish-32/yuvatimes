@@ -107,3 +107,56 @@ func barcodeBoxesClean(x, y, width, barH int, serial string) (string, bool) {
 	}
 	return out, true
 }
+
+// barcodeBoxesHighQuality draws the 50x50mm barcode at the full available
+// content width. Module boundaries are mapped proportionally to dots, and
+// printer quiet zones are kept around the symbol for reliable scanning.
+func barcodeBoxesHighQuality(x, y, width, barH int, serial string) (string, bool) {
+	bc, err := code128.Encode(serial)
+	if err != nil {
+		return "", false
+	}
+	bounds := bc.Bounds()
+	mods := bounds.Dx()
+	if mods <= 0 || width <= 0 || barH <= 0 {
+		return "", false
+	}
+
+	const quietDots = 12
+	barcodeWidth := width - 2*quietDots
+	if barcodeWidth < mods {
+		return "", false
+	}
+
+	dark := make([]bool, mods)
+	for i := 0; i < mods; i++ {
+		r, _, _, _ := bc.At(bounds.Min.X+i, bounds.Min.Y).RGBA()
+		dark[i] = r < 0x8000
+	}
+
+	// Map each module exactly across the full barcode width. This preserves
+	// the total symbol width instead of reducing it to 2-dot or 3-dot native modules.
+	dot := func(m int) int { return x + quietDots + m*barcodeWidth/mods }
+	out := ""
+	for i := 0; i < mods; {
+		if !dark[i] {
+			i++
+			continue
+		}
+		j := i
+		for j < mods && dark[j] {
+			j++
+		}
+		x0 := dot(i)
+		w := dot(j) - x0
+		if w < 1 {
+			w = 1
+		}
+		out += fmt.Sprintf("^FO%d,%d^GB%d,%d,%d^FS\n", x0, y, w, barH, w)
+		i = j
+	}
+	if out == "" {
+		return "", false
+	}
+	return out, true
+}

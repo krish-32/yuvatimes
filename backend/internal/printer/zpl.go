@@ -109,10 +109,14 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	half := avail / 2
 	var bars string
 	if w == 400 && h == 400 {
-		// Native ZPL Code 128 is more reliable to scan than graphic boxes.
-		// Keep a 2-dot module width and the printer's quiet zones.
-		bars = fmt.Sprintf("^FO%d,%d^BY2,3,%d^BCN,%d,Y,N,N,N^FD%s^FS\n",
-			leftMargin, barY, barH, barH, serial)
+		// Preserve the full 50x50mm barcode width with dot-proportional bars
+		// and printer quiet zones for a clean, scannable print.
+		if boxes, ok := barcodeBoxesHighQuality(leftMargin, barY, avail, barH, serial); ok {
+			bars = boxes
+		} else {
+			bars = fmt.Sprintf("^FO%d,%d^BY3,3,%d^BCN,%d,Y,N,N,N^FD%s^FS\n",
+				leftMargin, barY, barH, barH, serial)
+		}
 	} else if boxes, ok := barcodeBoxes(leftMargin, barY, avail, barH, serial); ok {
 		bars = boxes
 	} else {
