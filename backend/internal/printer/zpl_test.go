@@ -98,8 +98,8 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if !strings.Contains(small, "^FO16,167^A0N,33,33^FB188,1,0,L") {
 		t.Error("50x25 rupees amount alignment should remain left")
 	}
-	if !strings.Contains(large, "^FO40,360^A0N,40,40^FB336,1,0,C^FD"+storeName+"^FS") {
-		t.Error("50x50 Yuva Times should be lower and horizontally centered to prevent text overlap")
+	if !strings.Contains(large, "^FO40,326^A0N,40,40^FB336,1,0,C^FD"+storeName+"^FS") {
+		t.Error("50x50 Yuva Times should have equal spacing from the price and be horizontally centered")
 	}
 }
 
