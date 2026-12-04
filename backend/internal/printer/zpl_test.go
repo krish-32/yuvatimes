@@ -74,8 +74,8 @@ func TestGenerateWatchTagZPL_BarcodeSpansFullWidth(t *testing.T) {
 }
 
 func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
-	small := GenerateWatchTagZPL("TestBrand", "TestMod", "1500", "A1B2C3D4", 50, 25)
-	large := GenerateWatchTagZPL("TestBrand", "TestMod", "1500", "A1B2C3D4", 50, 50)
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 25)
+	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 50)
 
 	if strings.Contains(small, "^A0N,40,40") {
 		t.Error("50x25 label unexpectedly received the 50x50 font size")
