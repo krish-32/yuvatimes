@@ -141,6 +141,17 @@ func TestGenerateWatchTagZPL_BarcodeRenderingIsIsolated(t *testing.T) {
 	}
 }
 
+func TestGenerateWatchTagZPL_50x25mmTopTextAndBarcodeMoveUpward(t *testing.T) {
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 25)
+
+	if !strings.Contains(small, "^FO16,8^A0N,33,33") {
+		t.Error("50x25 top text should move 1mm upward")
+	}
+	if !strings.Contains(small, "^FO16,45^GB") {
+		t.Error("50x25 barcode should move 1mm upward")
+	}
+}
+
 // itoa formats an int without pulling in strconv for a single helper.
 func itoa(n int) string {
 	if n == 0 {
