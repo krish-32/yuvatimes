@@ -49,8 +49,8 @@ func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
 		topY = squareLabelMarginDots
 		barY = topY + font + rowGapDots + dpmm
 		bottomY = h - squareLabelMarginDots - font
-		// Restore the original 50x50mm barcode height.
-		barH = 240
+		// Match the proven 50x25mm barcode height (110 dots at 203 dpi).
+		barH = 110
 		if barH < 1 {
 			barH = 1
 		}
@@ -109,13 +109,13 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	half := avail / 2
 	var bars string
 	if w == 400 && h == 400 {
-		// Preserve the full 50x50mm barcode width with dot-proportional bars
-		// and printer quiet zones for a clean, scannable print.
-		if boxes, ok := barcodeBoxesHighQuality(leftMargin, barY, avail, barH, serial); ok {
+		// Replicate the successfully scanning 50x25mm graphic-box renderer.
+		if boxes, ok := barcodeBoxes(leftMargin, barY, avail, barH, serial); ok {
 			bars = boxes
 		} else {
-			bars = fmt.Sprintf("^FO%d,%d^BY3,3,%d^BCN,%d,Y,N,N,N^FD%s^FS\n",
-				leftMargin, barY, barH, barH, serial)
+			bw := barModuleWidth(w, serial)
+			bars = fmt.Sprintf("^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n",
+				leftMargin, barY, bw, barH, barH, serial)
 		}
 	} else if boxes, ok := barcodeBoxes(leftMargin, barY, avail, barH, serial); ok {
 		bars = boxes
@@ -126,8 +126,14 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 	}
 
 	storeFont := font
+	amountFont := font
+	amountY := bottomY
+	storeY := bottomY
 	if w == 400 && h == 400 {
-		storeFont = 34
+		storeFont = 24
+		amountFont = 80
+		amountY = 248
+		storeY = 352
 	}
 
 	return fmt.Sprintf(
@@ -139,8 +145,8 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		leftMargin, topY, font, font, half, brand,
 		leftMargin+half, topY, font, font, half, model,
 		bars,
-		leftMargin, bottomY, font, font, half, "Rs. "+price,
-		leftMargin+half, bottomY, storeFont, storeFont, half, storeName,
+		leftMargin, amountY, amountFont, amountFont, half, "Rs. "+price,
+		leftMargin+half, storeY, storeFont, storeFont, half, storeName,
 	)
 }
 
