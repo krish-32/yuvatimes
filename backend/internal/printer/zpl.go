@@ -57,7 +57,7 @@ func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
 	}
 
 	font = min(h/6, maxFontDots)
-	topY = edgeMarginDots
+	topY = 0
 	barY = topY + font + rowGapDots
 	bottomY = h - edgeMarginDots - font + shiftDownDots
 	barH = 110
