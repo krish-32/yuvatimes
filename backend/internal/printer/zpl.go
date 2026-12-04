@@ -87,29 +87,8 @@ func barModuleWidth(w int, serial string) int {
 	return b
 }
 
+// storeName is printed at the bottom-right corner of every label.
 const storeName = "Yuva Times"
-
-// limitText keeps only the requested number of characters in a label field.
-func limitText(text string, maxCharacters int) string {
-	runes := []rune(text)
-	if len(runes) <= maxCharacters {
-		return text
-	}
-	return string(runes[:maxCharacters])
-}
-
-// topTextFont calculates a font size that fits a character limit within a
-// fixed text block. It is used only by the 50x50mm label layout.
-func topTextFont(blockWidth, characterLimit int) int {
-	font := blockWidth * 5 / (characterLimit * 3)
-	if font > 32 {
-		font = 32
-	}
-	if font < 16 {
-		font = 16
-	}
-	return font
-}
 
 // labelFields returns the ZPL field commands for one label. The label is
 // w dots wide and h dots tall. Layout:
@@ -168,35 +147,14 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		storeX = leftMargin
 	}
 
-	brandText := brand
-	modelText := model
-	brandFont := font
-	modelFont := font
-	brandWidth := half
-	modelWidth := half
-	brandX := leftMargin
-	modelX := leftMargin + half
-	brandAlignment := "L"
-	modelAlignment := "R"
-	if w == 400 && h == 400 {
-		brandText = limitText(brand, 12)
-		modelText = limitText(model, 8)
-		brandWidth = avail * 12 / 20
-		modelWidth = avail - brandWidth
-		brandX = leftMargin
-		modelX = leftMargin + brandWidth
-		brandFont = topTextFont(brandWidth, 12)
-		modelFont = topTextFont(modelWidth, 8)
-	}
-
 	return fmt.Sprintf(
-		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,%s^FD%s^FS\n"+
-			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,%s^FD%s^FS\n"+
+		"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
+			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n"+
 			"%s"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,%s^FD%s^FS\n",
-		brandX, topY, brandFont, brandFont, brandWidth, brandAlignment, brandText,
-		modelX, topY, modelFont, modelFont, modelWidth, modelAlignment, modelText,
+		leftMargin, topY, font, font, half, brand,
+		leftMargin+half, topY, font, font, half, model,
 		bars,
 		leftMargin, amountY, amountFont, amountFont, amountWidth, "Rs. "+price,
 		storeX, storeY, storeFont, storeFont, storeWidth, storeAlignment, storeName,

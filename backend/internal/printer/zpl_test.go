@@ -35,10 +35,10 @@ func TestGenerateWatchTagZPL_LabelDimensions(t *testing.T) {
 }
 
 func TestGenerateWatchTagZPL_SameContentForBothSizes(t *testing.T) {
-	small := GenerateWatchTagZPL("TestBrand", "TestMod", "1500", "SN123456", 50, 25)
-	large := GenerateWatchTagZPL("TestBrand", "TestMod", "1500", "SN123456", 50, 50)
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "SN123456", 50, 25)
+	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "SN123456", 50, 50)
 
-	for _, field := range []string{"TestBrand", "TestMod", "Rs. 1500", storeName} {
+	for _, field := range []string{"TestBrand", "TestModel", "Rs. 1500", storeName} {
 		if !strings.Contains(small, field) {
 			t.Errorf("50x25 label missing field: %s", field)
 		}
@@ -83,14 +83,8 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if strings.Contains(small, "^FO32,") {
 		t.Error("50x25 label unexpectedly received 50x50 left margin")
 	}
-	if !strings.Contains(large, "^FO40,24^A0N,27,27^FB201,1,0,L^FDTestBrand^FS") {
-		t.Error("50x50 brand should use a 12-character slot")
-	}
-	if !strings.Contains(large, "^FO241,24^A0N,28,28^FB135,1,0,R^FDTestMode^FS") {
-		t.Error("50x50 model should use an 8-character slot")
-	}
-	if strings.Contains(large, "^FO40,24^A0N,40,40") {
-		t.Error("50x50 label unexpectedly retained the old top brand font")
+	if !strings.Contains(large, "^FO40,24^A0N,40,40") {
+		t.Error("50x50 label should retain 5mm left/top margin and 40-dot brand/model text")
 	}
 	if !strings.Contains(large, "^FO16,76^GB") {
 		t.Error("50x50 barcode should use the 50x25mm 16-dot left origin")
@@ -141,17 +135,6 @@ func TestGenerateWatchTagZPL_BarcodeRenderingIsIsolated(t *testing.T) {
 	}
 	if strings.Count(large, "^GB") == 0 {
 		t.Error("50x50mm label should contain high-quality barcode bars")
-	}
-}
-
-func TestGenerateWatchTagZPL_LargeLabelTopTextSlots(t *testing.T) {
-	large := GenerateWatchTagZPL("BrandNameLong", "ModelNameLong", "1500", "A1B2C3D4", 50, 50)
-
-	if !strings.Contains(large, "^FDBrandNameLon^FS") {
-		t.Error("50x50 brand should be limited to 12 characters")
-	}
-	if !strings.Contains(large, "^FDModelNam^FS") {
-		t.Error("50x50 model should be limited to 8 characters")
 	}
 }
 
