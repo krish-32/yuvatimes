@@ -28,16 +28,33 @@ const shiftDownDots = 1 * dpmm
 // 50x25mm watch label.
 const maxFontDots = 33
 
-// stickerRows returns the vertical layout (dots, from the label's top edge)
-// for a label h dots tall. The text rows scale with the height, and the
-// barcode takes all the space between them, so the content fills the label
-// inside the top and bottom 1mm margins.
-//   - font: text height for the model/price row and the serial row.
-//   - topY: top text row.
-//   - barY: top of the barcode.
-//   - barH: barcode height.
-//   - bottomY: serial text row, ending 1mm above the bottom edge.
-func stickerRows(h int) (font, topY, barY, barH, bottomY int) {
+// squareLabelMarginDots adds 2mm to every existing side margin for 50x50mm
+// labels.  The 50x25mm label continues to use leftMarginDots and edgeMarginDots.
+const squareLabelMarginDots = 3 * dpmm
+
+// squareLeftMarginDots and squareRightMarginDots isolate the larger sticker's
+// 2mm-added side margins from the established 50x25mm margins.
+const (
+	squareLeftMarginDots  = 4 * dpmm
+	squareRightMarginDots = 3 * dpmm
+)
+
+// stickerRows returns the vertical layout (dots, from the label's top edge).
+// 50x50mm labels use a separate layout so the established 50x25mm layout is
+// left completely unchanged.
+func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
+	if w == 400 && h == 400 {
+		font = 40
+		topY = squareLabelMarginDots
+		barY = topY + font + rowGapDots + dpmm
+		bottomY = h - squareLabelMarginDots - font
+		barH = bottomY - rowGapDots - barY - dpmm
+		if barH < 1 {
+			barH = 1
+		}
+		return
+	}
+
 	font = min(h/6, maxFontDots)
 	topY = edgeMarginDots + shiftDownDots
 	barY = topY + font + rowGapDots
@@ -77,19 +94,32 @@ const storeName = "Yuva Times"
 //   - barcode and serial at the left margin
 //   - bottom-left: price, bottom-right: store name
 func labelFields(w, h int, brand, model, price, serial string) string {
-	font, topY, barY, barH, bottomY := stickerRows(h)
-	avail := w - leftMarginDots - edgeMarginDots
+	font, topY, barY, barH, bottomY := stickerRows(w, h)
+
+	leftMargin := leftMarginDots
+	rightMargin := edgeMarginDots
+	if w == 400 && h == 400 {
+		leftMargin = squareLeftMarginDots
+		rightMargin = squareRightMarginDots
+	}
+
+	avail := w - leftMargin - rightMargin
 	half := avail / 2
-	// Draw the barcode as graphic boxes spanning the full width between the
-	// left and right margins. Fall back to the standard ^BCN barcode only if
-	// the serial cannot be encoded.
 	var bars string
-	if boxes, ok := barcodeBoxes(leftMarginDots, barY, avail, barH, serial); ok {
+	if w == 400 && h == 400 {
+		if boxes, ok := barcodeBoxesClean(leftMargin, barY, avail, barH, serial); ok {
+			bars = boxes
+		} else {
+			bw := barModuleWidth(w, serial)
+			bars = fmt.Sprintf("^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n",
+				leftMargin, barY, bw, barH, barH, serial)
+		}
+	} else if boxes, ok := barcodeBoxes(leftMargin, barY, avail, barH, serial); ok {
 		bars = boxes
 	} else {
 		bw := barModuleWidth(w, serial)
 		bars = fmt.Sprintf("^FO%d,%d^BY%d,3,%d^BCN,%d,N,N,N^FD%s^FS\n",
-			leftMarginDots, barY, bw, barH, barH, serial)
+			leftMargin, barY, bw, barH, barH, serial)
 	}
 
 	return fmt.Sprintf(
@@ -98,11 +128,11 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 			"%s"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,L^FD%s^FS\n"+
 			"^FO%d,%d^A0N,%d,%d^FB%d,1,0,R^FD%s^FS\n",
-		leftMarginDots, topY, font, font, half, brand,
-		leftMarginDots+half, topY, font, font, half, model,
+		leftMargin, topY, font, font, half, brand,
+		leftMargin+half, topY, font, font, half, model,
 		bars,
-		leftMarginDots, bottomY, font, font, half, "Rs. "+price,
-		leftMarginDots+half, bottomY, font, font, half, storeName,
+		leftMargin, bottomY, font, font, half, "Rs. "+price,
+		leftMargin+half, bottomY, font, font, half, storeName,
 	)
 }
 

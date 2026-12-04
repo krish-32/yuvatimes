@@ -67,9 +67,34 @@ func TestGenerateWatchTagZPL_BarcodeSpansFullWidth(t *testing.T) {
 			t.Errorf("%dmm label should contain barcode bar boxes", hh)
 		}
 		// The first bar starts at the left margin.
-		if !strings.Contains(zpl, "^FO"+itoa(testLeftMarginDots)+",") {
-			t.Errorf("%dmm label: barcode should start at left margin x=%d", hh, testLeftMarginDots)
+		// The 50x25mm label keeps the original 2mm left margin; the 50x50mm
+		// label uses the new 4mm left margin after the 2mm increase.
+		wantLeft := testLeftMarginDots
+		if hh == 50 {
+			wantLeft = squareLeftMarginDots
 		}
+		if !strings.Contains(zpl, "^FO"+itoa(wantLeft)+",") {
+			t.Errorf("%dmm label: barcode should start at left margin x=%d", hh, wantLeft)
+		}
+	}
+}
+
+func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
+	small := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 25)
+	large := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 50)
+
+	if strings.Contains(small, "^A0N,40,40") {
+		t.Error("50x25 label unexpectedly received the 50x50 font size")
+	}
+	if strings.Contains(small, "^FO32,") {
+		t.Error("50x25 label unexpectedly received 50x50 left margin")
+	}
+
+	if !strings.Contains(large, "^FO32,24^A0N,40,40") {
+		t.Error("50x50 label should use 4mm left/top margin and 40-dot text")
+	}
+	if !strings.Contains(large, "^FO32,76^GB") {
+		t.Error("50x50 barcode should start below the larger top text row")
 	}
 }
 

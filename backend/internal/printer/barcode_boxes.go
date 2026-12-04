@@ -57,3 +57,53 @@ func barcodeBoxes(x, y, width, barH int, serial string) (string, bool) {
 	}
 	return out, true
 }
+
+// barcodeBoxesClean renders a barcode with no sub-dot bars. It is intended
+// only for the 50x50mm layout; the existing barcodeBoxes renderer remains
+// unchanged for 50x25mm labels.
+func barcodeBoxesClean(x, y, width, barH int, serial string) (string, bool) {
+	bc, err := code128.Encode(serial)
+	if err != nil {
+		return "", false
+	}
+	b := bc.Bounds()
+	mods := b.Dx()
+	if mods <= 0 || width <= 0 || barH <= 0 {
+		return "", false
+	}
+
+	dark := make([]bool, mods)
+	for i := 0; i < mods; i++ {
+		r, _, _, _ := bc.At(b.Min.X+i, b.Min.Y).RGBA()
+		dark[i] = r < 0x8000
+	}
+
+	dot := func(m int) int { return x + m*width/mods }
+	out := ""
+	for i := 0; i < mods; {
+		if !dark[i] {
+			i++
+			continue
+		}
+		j := i
+		for j < mods && dark[j] {
+			j++
+		}
+		x0 := dot(i)
+		w := dot(j) - x0
+		if w < 2 {
+			w = 2
+		}
+		if x0+w > x+width {
+			w = x + width - x0
+		}
+		if w > 0 {
+			out += fmt.Sprintf("^FO%d,%d^GB%d,%d,%d^FS\n", x0, y, w, barH, w)
+		}
+		i = j
+	}
+	if out == "" {
+		return "", false
+	}
+	return out, true
+}
