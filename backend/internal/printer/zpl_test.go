@@ -83,20 +83,14 @@ func TestGenerateWatchTagZPL_LargeLabelLayoutIsIsolated(t *testing.T) {
 	if strings.Contains(small, "^FO32,") {
 		t.Error("50x25 label unexpectedly received 50x50 left margin")
 	}
-	if !strings.Contains(large, "^FO40,24^A0N,40,40") {
-		t.Error("50x50 label should retain 5mm left/top margin and 40-dot brand/model text")
+	if !strings.Contains(large, "^FO40,24^A0N,48,48") {
+		t.Error("50x50 brand/model text should use 48-dot text")
 	}
-	if !strings.Contains(large, "^FO16,76^GB") {
-		t.Error("50x50 barcode should use the 50x25mm 16-dot left origin")
+	if !strings.Contains(large, "^FO40,218^A0N,96,96^FB336,1,0,C^FDRs. 1500^FS") {
+		t.Error("50x50 rupees amount should use a prominent centered 96-dot full-width field")
 	}
-	if !strings.Contains(large, ",110,") {
-		t.Error("50x50 barcode should use the same 110-dot height as 50x25mm")
-	}
-	if !strings.Contains(large, "^FO40,248^A0N,80,80^FB336,1,0,L") {
-		t.Error("50x50 rupees amount should use the full content width and 80-dot font")
-	}
-	if !strings.Contains(large, "^FO208,352^A0N,24,24") {
-		t.Error("50x50 Yuva Times should appear below the rupees amount")
+	if !strings.Contains(large, "^FO40,332^A0N,28,28^FB336,1,0,C^FDYuva Times^FS") {
+		t.Error("50x50 Yuva Times should appear centered below the rupees amount")
 	}
 }
 
@@ -107,8 +101,8 @@ func TestGenerateWatchTagZPL_StoreNameFontIsIsolated(t *testing.T) {
 	if !strings.Contains(small, "^A0N,33,33^FB"+itoa(188)+",1,0,R^FD"+storeName+"^FS") {
 		t.Error("50x25 store name font should remain unchanged")
 	}
-	if !strings.Contains(large, "^A0N,24,24^FB"+itoa(168)+",1,0,R^FD"+storeName+"^FS") {
-		t.Error("50x50 store name should use the lower 24-dot text")
+	if !strings.Contains(large, "^A0N,28,28^FB"+itoa(336)+",1,0,C^FD"+storeName+"^FS") {
+		t.Error("50x50 store name should use centered 28-dot text below the amount")
 	}
 }
 
@@ -132,6 +126,32 @@ func TestGenerateWatchTagZPL_BarcodeRenderingIsIsolated(t *testing.T) {
 	}
 	if strings.Count(large, "^GB") == 0 {
 		t.Error("50x50mm label should contain high-quality barcode bars")
+	}
+	if !strings.Contains(large, "^FO16,76^GB") {
+		t.Error("50x50 barcode should retain the 50x25mm 376-dot reference rendering")
+	}
+	if !strings.Contains(large, ",110,") {
+		t.Error("50x50 barcode should use the 110-dot 50x25mm height")
+	}
+}
+
+func TestGenerateWatchTagZPL_50x25mmOriginalLayout(t *testing.T) {
+	zpl := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 50, 25)
+	wantFragments := []string{
+		"^PW400", "^LL200",
+		"^FO16,16^A0N,33,33^FB188,1,0,L^FDTestBrand^FS",
+		"^FO204,16^A0N,33,33^FB188,1,0,R^FDTestModel^FS",
+		"^FO16,53^GB", ",110,",
+		"^FO16,167^A0N,33,33^FB188,1,0,L^FDRs. 1500^FS",
+		"^FO204,167^A0N,33,33^FB188,1,0,R^FDYuva Times^FS",
+	}
+	for _, fragment := range wantFragments {
+		if !strings.Contains(zpl, fragment) {
+			t.Errorf("50x25mm original layout changed: missing %q", fragment)
+		}
+	}
+	if strings.Contains(zpl, "^A0N,48,48") || strings.Contains(zpl, "^A0N,96,96") {
+		t.Error("50x25mm unexpectedly received 50x50mm text styling")
 	}
 }
 
