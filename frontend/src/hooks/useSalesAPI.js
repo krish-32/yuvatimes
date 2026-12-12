@@ -27,7 +27,7 @@ export function useExportAndPurgeSales() {
     mutationFn: () => salesService.exportAndPurgeSales(),
     onSuccess: () => {
       // Invalidate all affected caches in parallel
-      Promise.all([
+      return Promise.all([
         queryClient.resetQueries({ queryKey: ["sales"] }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),

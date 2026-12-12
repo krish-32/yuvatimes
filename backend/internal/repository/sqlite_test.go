@@ -196,6 +196,28 @@ func TestPurgeDeletesOnlyExportedSerials(t *testing.T) {
 	}
 }
 
+func TestPurgeRemovesEmptyProductsOnly(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := context.Background()
+	soldID := stockItems(t, repo, "b1", "Model A", 5, "A1")
+	keptID := stockItems(t, repo, "b2", "Model B", 5, "B1", "B2")
+	sell(t, repo, "s1", 0, "A1", "B1")
+
+	if _, err := repo.PurgeSoldSerials(ctx, []string{"A1", "B1"}); err != nil {
+		t.Fatalf("PurgeSoldSerials: %v", err)
+	}
+
+	var soldProducts, keptProducts int
+	repo.DB.QueryRow("SELECT COUNT(*) FROM products WHERE id = ?", soldID).Scan(&soldProducts)
+	repo.DB.QueryRow("SELECT COUNT(*) FROM products WHERE id = ?", keptID).Scan(&keptProducts)
+	if soldProducts != 0 {
+		t.Errorf("product with no remaining units still exists")
+	}
+	if keptProducts != 1 {
+		t.Errorf("product with units in stock was removed")
+	}
+}
+
 func TestUpdateProductDuplicateReturnsConflict(t *testing.T) {
 	repo := newTestRepo(t)
 	stockItems(t, repo, "b1", "Model X", 10, "X1")

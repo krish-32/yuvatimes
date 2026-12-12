@@ -784,7 +784,8 @@ func (r *Repository) ListAllSoldRecords(ctx context.Context) ([]models.SaleRecor
 
 // PurgeSoldSerials permanently deletes the given serials, but only rows that are still SOLD.
 // It runs after the client confirms the export, so it removes only what was delivered.
-// Returns the number of rows deleted.
+// Products that the purge leaves with no barcodes are removed too; products that still
+// hold units are kept. Returns the number of barcode rows deleted.
 func (r *Repository) PurgeSoldSerials(ctx context.Context, serials []string) (int64, error) {
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -793,10 +794,32 @@ func (r *Repository) PurgeSoldSerials(ctx context.Context, serials []string) (in
 	defer tx.Rollback()
 
 	var deleted int64
+	touched := make(map[string]bool)
 	for start := 0; start < len(serials); start += maxSQLVars {
 		end := min(start+maxSQLVars, len(serials))
-		query := "DELETE FROM barcodes WHERE status = 'SOLD' AND serial IN (" + sqlPlaceholders(end-start) + ")"
-		res, err := tx.ExecContext(ctx, query, toArgs(serials[start:end])...)
+		where := "status = 'SOLD' AND serial IN (" + sqlPlaceholders(end-start) + ")"
+		args := toArgs(serials[start:end])
+
+		// Record the owning products before their sold rows are removed
+		rows, err := tx.QueryContext(ctx, "SELECT DISTINCT product_id FROM barcodes WHERE "+where, args...)
+		if err != nil {
+			return 0, err
+		}
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return 0, err
+			}
+			touched[id] = true
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		rows.Close()
+
+		res, err := tx.ExecContext(ctx, "DELETE FROM barcodes WHERE "+where, args...)
 		if err != nil {
 			return 0, err
 		}
@@ -805,6 +828,12 @@ func (r *Repository) PurgeSoldSerials(ctx context.Context, serials []string) (in
 			return 0, err
 		}
 		deleted += n
+	}
+
+	for id := range touched {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM products WHERE id = ? AND NOT EXISTS (SELECT 1 FROM barcodes WHERE product_id = ?)", id, id); err != nil {
+			return 0, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
