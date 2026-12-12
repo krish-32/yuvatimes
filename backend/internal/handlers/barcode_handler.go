@@ -45,12 +45,12 @@ func (h *Handler) GenerateZPL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request payload")
+		respondError(w, http.StatusBadRequest, "The request could not be read. Please refresh the page and try again.")
 		return
 	}
 
 	if req.Brand == "" || req.Model == "" || req.Serial == "" {
-		respondError(w, http.StatusBadRequest, "missing required fields (brand, model, serial)")
+		respondError(w, http.StatusBadRequest, "Brand, model and serial are required.")
 		return
 	}
 
@@ -86,12 +86,12 @@ func (h *Handler) PrintZPL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request payload")
+		respondError(w, http.StatusBadRequest, "The request could not be read. Please refresh the page and try again.")
 		return
 	}
 
 	if len(req.Serials) == 0 || req.Brand == "" {
-		respondError(w, http.StatusBadRequest, "missing required fields (brand, serials)")
+		respondError(w, http.StatusBadRequest, "Brand and at least one serial are required.")
 		return
 	}
 
@@ -117,7 +117,7 @@ func (h *Handler) PrintZPL(w http.ResponseWriter, r *http.Request) {
 
 	respondJSON(w, http.StatusOK, models.APIResponse{
 		Status:  "success",
-		Message: fmt.Sprintf("Generated ZPL for %d labels", len(req.Serials)),
+		Message: fmt.Sprintf("Labels generated for %d item(s).", len(req.Serials)),
 		Data:    res,
 	})
 }

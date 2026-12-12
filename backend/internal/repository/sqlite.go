@@ -190,7 +190,7 @@ func (r *Repository) CreateBarcodeBatch(ctx context.Context, batchID string, pTy
 			b, batchID, productID)
 		if err != nil {
 			if strings.Contains(err.Error(), "UNIQUE constraint failed") {
-				return nil, clientError{fmt.Sprintf("duplicate serial detected (%s), please generate again", b), ErrConflict}
+				return nil, clientError{"Barcode generation clashed with an existing barcode. Please generate again.", ErrConflict}
 			}
 			return nil, err
 		}
@@ -560,7 +560,7 @@ func (r *Repository) StageItem(ctx context.Context, sessionID, barcode string) (
 	err = tx.QueryRowContext(ctx, query, barcode).Scan(&status, &existingSession, &pType, &pBrand, &pModel, &pPrice, &sPrice)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return models.CartItem{}, clientError{"barcode not found", ErrNotFound}
+			return models.CartItem{}, clientError{"This barcode was not found in inventory.", ErrNotFound}
 		}
 		return models.CartItem{}, err
 	}
@@ -576,10 +576,10 @@ func (r *Repository) StageItem(ctx context.Context, sessionID, barcode string) (
 		if existingSession.String == sessionID {
 			return newCartItem(sessionID, barcode, product), nil
 		}
-		return models.CartItem{}, clientError{"item staged elsewhere", ErrConflict}
+		return models.CartItem{}, clientError{"This item is already in another cart.", ErrConflict}
 	}
 	if status.String != "IN_STOCK" {
-		return models.CartItem{}, clientError{"item not available", ErrConflict}
+		return models.CartItem{}, clientError{"This item is not available for sale.", ErrConflict}
 	}
 
 	res, err := tx.ExecContext(ctx, "UPDATE barcodes SET status = 'STAGED', checkout_session_id = ? WHERE serial = ? AND status = 'IN_STOCK'", sessionID, barcode)
@@ -591,7 +591,7 @@ func (r *Repository) StageItem(ctx context.Context, sessionID, barcode string) (
 		return models.CartItem{}, err
 	}
 	if affected == 0 {
-		return models.CartItem{}, clientError{"concurrency conflict", ErrConflict}
+		return models.CartItem{}, clientError{"This item was just updated by another sale. Please scan it again.", ErrConflict}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -674,7 +674,7 @@ func (r *Repository) ReleaseStagedItem(ctx context.Context, serial string) error
 		return err
 	}
 	if rows == 0 {
-		return clientError{"item is not in a cart", ErrNotFound}
+		return clientError{"This item is not in any cart.", ErrNotFound}
 	}
 	return nil
 }
@@ -747,7 +747,7 @@ func (r *Repository) CompleteCheckout(ctx context.Context, sessionID string, tot
 			return nil, err
 		}
 		if affected == 0 {
-			return nil, clientError{fmt.Sprintf("item %s no longer STAGED", item.serial), ErrConflict}
+			return nil, clientError{"Some items were removed from the cart during checkout. Please refresh the cart and try again.", ErrConflict}
 		}
 	}
 
@@ -954,7 +954,7 @@ func (r *Repository) DeleteBarcode(ctx context.Context, serial string) (string, 
 
 	// Only allow deletion of IN_STOCK or DRAFT items
 	if status != "IN_STOCK" && status != "DRAFT" {
-		return "", clientError{fmt.Sprintf("cannot delete barcode with status %s (only IN_STOCK or DRAFT allowed)", status), ErrConflict}
+		return "", clientError{"Only items in stock can be deleted. This item is in a cart or has already been sold.", ErrConflict}
 	}
 
 	_, err = tx.ExecContext(ctx, "DELETE FROM barcodes WHERE serial = ?", serial)

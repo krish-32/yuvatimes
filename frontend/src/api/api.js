@@ -15,12 +15,14 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const message =
-      error.response?.data?.message ||
-      error.response?.data?.error ||
-      error.message ||
-      "An unexpected error occurred";
-    return Promise.reject(new Error(message));
+    const serverMessage =
+      error.response?.data?.message || error.response?.data?.error;
+    const fallback = error.response
+      ? "Something went wrong. Please try again."
+      : "We can't reach the server. Check your internet connection and try again.";
+    const normalized = new Error(serverMessage || fallback);
+    normalized.code = error.code;
+    return Promise.reject(normalized);
   },
 );
 

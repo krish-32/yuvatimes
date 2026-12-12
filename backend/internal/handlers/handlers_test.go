@@ -81,15 +81,15 @@ func TestStageItemClientMessages(t *testing.T) {
 	if rec := call(h, http.MethodPost, "/api/checkout/sessions/s1/items", `{"barcode":"A1"}`); rec.Code != http.StatusCreated {
 		t.Errorf("re-stage in same session: status %d, want 201", rec.Code)
 	}
-	expectError(t, call(h, http.MethodPost, "/api/checkout/sessions/s2/items", `{"barcode":"A1"}`), http.StatusConflict, "item staged elsewhere")
-	expectError(t, call(h, http.MethodPost, "/api/checkout/sessions/s1/items", `{"barcode":"NOPE"}`), http.StatusNotFound, "barcode not found")
+	expectError(t, call(h, http.MethodPost, "/api/checkout/sessions/s2/items", `{"barcode":"A1"}`), http.StatusConflict, "This item is already in another cart.")
+	expectError(t, call(h, http.MethodPost, "/api/checkout/sessions/s1/items", `{"barcode":"NOPE"}`), http.StatusNotFound, "This barcode was not found in inventory.")
 }
 
 func TestCheckoutResponseAndErrors(t *testing.T) {
 	h, repo := setup(t)
 	stock(t, repo, "b", "Model B", 10, "B1")
 
-	expectError(t, call(h, http.MethodPost, "/api/checkout/sessions/empty/complete", `{"discountAmount":0}`), http.StatusConflict, "cart is empty")
+	expectError(t, call(h, http.MethodPost, "/api/checkout/sessions/empty/complete", `{"discountAmount":0}`), http.StatusConflict, "The cart is empty. Add items before checking out.")
 
 	call(h, http.MethodPost, "/api/checkout/sessions/s3/items", `{"barcode":"B1"}`)
 	if rec := call(h, http.MethodPost, "/api/checkout/sessions/s3/complete", `{"discountAmount":11}`); rec.Code != http.StatusUnprocessableEntity {
@@ -117,11 +117,11 @@ func TestCommitTwiceAndDeleteStagedMessages(t *testing.T) {
 	if rec := call(h, http.MethodPost, "/api/inventory/barcode-batches/c/commit", ""); rec.Code != http.StatusCreated {
 		t.Fatalf("first commit: status %d, body %s", rec.Code, rec.Body.String())
 	}
-	expectError(t, call(h, http.MethodPost, "/api/inventory/barcode-batches/c/commit", ""), http.StatusConflict, "batch already committed or no drafts found")
+	expectError(t, call(h, http.MethodPost, "/api/inventory/barcode-batches/c/commit", ""), http.StatusConflict, "This batch has already been added to inventory or has no items left to add.")
 
 	call(h, http.MethodPost, "/api/checkout/sessions/s4/items", `{"barcode":"C1"}`)
 	expectError(t, call(h, http.MethodDelete, "/api/inventory/barcodes/C1", ""), http.StatusConflict,
-		"cannot delete barcode with status STAGED (only IN_STOCK or DRAFT allowed)")
+		"Only items in stock can be deleted. This item is in a cart or has already been sold.")
 }
 
 func TestReleaseFromCartEndpoint(t *testing.T) {
@@ -132,7 +132,7 @@ func TestReleaseFromCartEndpoint(t *testing.T) {
 	if rec := call(h, http.MethodPost, "/api/inventory/barcodes/E1/release", ""); rec.Code != http.StatusOK {
 		t.Fatalf("release: status %d, body %s", rec.Code, rec.Body.String())
 	}
-	expectError(t, call(h, http.MethodPost, "/api/inventory/barcodes/E1/release", ""), http.StatusNotFound, "item is not in a cart")
+	expectError(t, call(h, http.MethodPost, "/api/inventory/barcodes/E1/release", ""), http.StatusNotFound, "This item is not in any cart.")
 }
 
 func TestExportKeepsRowsUntilPurge(t *testing.T) {

@@ -84,7 +84,7 @@ const ERROR_CONFIGS = {
     icon: ServerCrash,
     title: "Internal Server Error",
     description:
-      "Something went wrong on our end. Our team has been notified. Please try again later.",
+      "Something went wrong on our end. Please try again in a few moments.",
     color: "text-accent-500",
     bg: "bg-accent-500/15",
     borderColor: "border-accent-300/50",
@@ -129,6 +129,7 @@ export function getErrorType(error) {
   // Network / offline detection
   if (
     !navigator.onLine ||
+    error.code === "ERR_NETWORK" ||
     error.message === "Network Error" ||
     error.message?.includes("ERR_INTERNET_DISCONNECTED") ||
     error.message?.includes("ERR_NETWORK") ||
@@ -138,15 +139,11 @@ export function getErrorType(error) {
   }
 
   // HTTP status from axios-style errors
-  const status =
-    error.status || error.response?.status || error.statusCode;
+  const status = error.status || error.response?.status || error.statusCode;
   if (status && ERROR_CONFIGS[status]) return status;
 
   // Timeout
-  if (
-    error.code === "ECONNABORTED" ||
-    error.message?.includes("timeout")
-  ) {
+  if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
     return 408;
   }
 
@@ -183,7 +180,11 @@ export default function ErrorDisplay({
   const displayTitle = title || config.title;
   const displayDescription = description || config.description;
   const displayStatus =
-    typeof status === "number" ? status : status === "network" ? "OFFLINE" : "ERROR";
+    typeof status === "number"
+      ? status
+      : status === "network"
+        ? "OFFLINE"
+        : "ERROR";
 
   const content = (
     <div className="w-full max-w-lg mx-auto animate-fade-in">
@@ -282,5 +283,7 @@ export default function ErrorDisplay({
     );
   }
 
-  return <div className="flex items-center justify-center py-12 px-4">{content}</div>;
+  return (
+    <div className="flex items-center justify-center py-12 px-4">{content}</div>
+  );
 }

@@ -153,7 +153,7 @@ export default function Inventory() {
       setEditingProduct(null);
       addToast("success", "Product updated successfully");
     } catch (err) {
-      addToast("error", `Failed to update: ${err.message}`);
+      addToast("error", err.message);
     }
   };
 
@@ -180,14 +180,11 @@ export default function Inventory() {
       const result = await deleteProduct(deletingProduct.id);
       const barcodesRemoved =
         result?.data?.barcodesRemoved ?? result?.barcodesRemoved ?? 0;
-      addToast(
-        "success",
-        `Product and ${barcodesRemoved} barcode(s) deleted successfully`,
-      );
+      addToast("success", `Product and ${barcodesRemoved} barcode(s) deleted.`);
     } catch (err) {
       // ── Rollback: restore the previous product list ──
       queryClient.setQueryData(queryKey, previousProducts);
-      addToast("error", `Delete failed: ${err.message}`);
+      addToast("error", err.message);
     }
   };
 
@@ -312,7 +309,7 @@ export default function Inventory() {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
     } catch (err) {
-      setFormError(`Failed to preview: ${err.message || printerError}`);
+      setFormError(err.message || printerError);
     } finally {
       setPreviewLoading(false);
     }
@@ -338,7 +335,7 @@ export default function Inventory() {
     } catch (err) {
       if (err?.name !== "AbortError") {
         // Only treat real failures as errors; a dismissed share sheet is fine.
-        setFormError(`Failed to share: ${err.message || printerError}`);
+        setFormError(err.message || printerError);
         return;
       }
     } finally {
@@ -362,7 +359,7 @@ export default function Inventory() {
       // Automatically transition to step 2 after successful print dispatch
       setWorkflowStep(2);
     } catch (err) {
-      setFormError(`Failed to print: ${err.message || printerError}`);
+      setFormError(err.message || printerError);
     }
   };
 

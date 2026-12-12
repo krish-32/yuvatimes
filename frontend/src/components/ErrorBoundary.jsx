@@ -1,9 +1,5 @@
 import { Component } from "react";
-import {
-  AlertOctagon,
-  RefreshCw,
-  Home,
-} from "lucide-react";
+import { AlertOctagon, RefreshCw, Home } from "lucide-react";
 
 /**
  * ErrorBoundary — Catches unhandled React render errors.
@@ -65,8 +61,8 @@ export default class ErrorBoundary extends Component {
 
             {/* Description */}
             <p className="text-sm sm:text-base text-primary-700/70 leading-relaxed mb-6 max-w-sm mx-auto">
-              The application encountered an unexpected error. This has been
-              logged and our team will look into it.
+              Something unexpected happened. Please try again, or reload the
+              page if the problem continues.
             </p>
 
             {/* Error detail */}

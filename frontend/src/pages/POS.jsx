@@ -145,7 +145,7 @@ export default function POS() {
   if (!activeSessionId) {
     return (
       <div className="flex h-[50vh] items-center justify-center text-primary-700/50">
-        No active session
+        No active sale. Open a sale to continue.
       </div>
     );
   }

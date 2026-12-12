@@ -105,7 +105,7 @@ export function useCheckoutSession(sessionId) {
         setLoading(false);
         // Show only a toast for scan/add-to-cart errors (e.g. no product found).
         // Do NOT set the page-level error state, which would render the error page UI.
-        addToast("error", `Failed to add to cart: ${err.message}`);
+        addToast("error", err.message);
         throw err;
       }
     },
@@ -150,7 +150,7 @@ export function useCheckoutSession(sessionId) {
         syncItems(sessionId, previousItems);
         addSerial(serial);
         setError(err.message);
-        addToast("error", `Failed to remove from cart: ${err.message}`);
+        addToast("error", err.message);
         throw err;
       } finally {
         setLoading(false);
@@ -188,7 +188,7 @@ export function useCheckoutSession(sessionId) {
         return data;
       } catch (err) {
         setError(err.message);
-        addToast("error", `Checkout failed: ${err.message}`);
+        addToast("error", err.message);
         throw err;
       } finally {
         setCompleting(false);

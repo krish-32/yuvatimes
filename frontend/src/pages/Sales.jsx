@@ -33,7 +33,7 @@ export default function Sales() {
       await exportAndPurge();
     } catch (err) {
       console.error("Failed to export sales", err);
-      alert("Failed to export sales: " + err.message);
+      alert(err.message);
     }
   };
 
@@ -63,10 +63,7 @@ export default function Sales() {
     salesRows = data.pages.map((page, i) => (
       <Fragment key={i}>
         {page.data.map((sale) => (
-          <tr
-            key={sale.serial}
-            className="hover:bg-white/20 transition-colors"
-          >
+          <tr key={sale.serial} className="hover:bg-white/20 transition-colors">
             <td className="px-6 py-4 whitespace-nowrap text-sm text-primary-800">
               {new Date(sale.soldAt).toLocaleString()}
             </td>
@@ -92,7 +89,10 @@ export default function Sales() {
               ₹{sale.sellingPrice.toFixed(2)}
             </td>
             <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-primary-800">
-              ₹{sale.soldPrice ? sale.soldPrice.toFixed(2) : sale.sellingPrice.toFixed(2)}
+              ₹
+              {sale.soldPrice
+                ? sale.soldPrice.toFixed(2)
+                : sale.sellingPrice.toFixed(2)}
             </td>
           </tr>
         ))}

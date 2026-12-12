@@ -48,7 +48,10 @@ export default function PosScanner({ onScan }) {
     if (!serial) return;
 
     if (!/^[A-Z0-9_-]+$/i.test(serial)) {
-      setScanFeedback({ type: "error", message: "Invalid barcode format." });
+      setScanFeedback({
+        type: "error",
+        message: "This doesn't look like a valid barcode. Please scan again.",
+      });
       setScanInput("");
       return;
     }

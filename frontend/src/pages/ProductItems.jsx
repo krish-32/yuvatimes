@@ -96,7 +96,7 @@ export default function ProductItems() {
     } catch (err) {
       // ── Rollback: restore the exact previous snapshot ──
       queryClient.setQueryData(queryKey, previousItems);
-      addToast("error", `Delete failed: ${err.message}`);
+      addToast("error", err.message);
     }
   }, [
     deletingItem,
@@ -111,11 +111,14 @@ export default function ProductItems() {
   const handleAddToCart = useCallback(
     async (item) => {
       if (!activeSessionId) {
-        addToast("error", "No active POS session. Open the POS tab first.");
+        addToast("error", "Open the POS tab first to start a sale.");
         return;
       }
       if (item.status !== "IN_STOCK") {
-        addToast("error", `Cannot add item with status ${item.status}`);
+        addToast(
+          "error",
+          "This item is not in stock, so it can't be added to the cart.",
+        );
         return;
       }
       setAddingToCart(item.serial);
@@ -157,7 +160,7 @@ export default function ProductItems() {
       } catch (err) {
         // Active-cart failures are already toasted by useCheckoutSession
         if (!inActiveCart) {
-          addToast("error", `Failed to remove from cart: ${err.message}`);
+          addToast("error", err.message);
         }
       } finally {
         setRemovingFromCart(null);

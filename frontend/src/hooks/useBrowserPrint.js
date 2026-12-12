@@ -50,7 +50,9 @@ export function useBrowserPrint() {
       );
 
       if (!response.ok) {
-        throw new Error(`Labelary API failed with status: ${response.status}`);
+        throw new Error(
+          "Could not create the label preview. Please try again.",
+        );
       }
 
       const blob = await response.blob();

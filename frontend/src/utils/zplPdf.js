@@ -23,7 +23,7 @@ export async function zplToPdfBlob(zpl, size = "2x1") {
   });
 
   if (!response.ok) {
-    throw new Error(`Labelary API failed with status: ${response.status}`);
+    throw new Error("Could not create the label preview. Please try again.");
   }
 
   return response.blob();
@@ -58,13 +58,13 @@ export function canShareFiles() {
  */
 export async function sharePdf(blob, filename) {
   if (typeof navigator === "undefined" || !navigator.share) {
-    throw new Error("Sharing is not supported on this device/browser.");
+    throw new Error("Sharing isn't supported on this device or browser.");
   }
 
   const file = new File([blob], filename, { type: "application/pdf" });
 
   if (navigator.canShare && !navigator.canShare({ files: [file] })) {
-    throw new Error("This device cannot share PDF files.");
+    throw new Error("This device can't share PDF files.");
   }
 
   await navigator.share({

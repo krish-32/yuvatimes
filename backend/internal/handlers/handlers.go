@@ -39,7 +39,7 @@ func respondError(w http.ResponseWriter, status int, message string) {
 
 // serverError logs the underlying error and returns only a fixed message to the client.
 func serverError(w http.ResponseWriter, message string, err error) {
-	fmt.Printf("[ERROR] %s: %v\n", message, err)
+	fmt.Printf("[ERROR] response=%q: %v\n", message, err)
 	respondError(w, http.StatusInternalServerError, message)
 }
 
@@ -53,19 +53,19 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 		SellingPrice  float64 `json:"sellingPrice"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request payload")
+		respondError(w, http.StatusBadRequest, "The request could not be read. Please refresh the page and try again.")
 		return
 	}
 	if req.Quantity <= 0 || req.ProductType == "" || req.Brand == "" || req.Model == "" {
-		respondError(w, http.StatusBadRequest, "invalid metadata or quantity")
+		respondError(w, http.StatusBadRequest, "Product type, brand, model and quantity are required.")
 		return
 	}
 	if req.Quantity > 500 {
-		respondError(w, http.StatusBadRequest, "quantity must not exceed 500")
+		respondError(w, http.StatusBadRequest, "You can generate at most 500 barcodes at a time.")
 		return
 	}
 	if len(req.ProductType) > 100 || len(req.Brand) > 100 || len(req.Model) > 200 {
-		respondError(w, http.StatusBadRequest, "field values exceed maximum length")
+		respondError(w, http.StatusBadRequest, "Product type and brand must be 100 characters or fewer, and model must be 200 characters or fewer.")
 		return
 	}
 
@@ -85,7 +85,7 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 	// Single batch DB query to check for collisions, then regenerate any conflicts
 	existing, err := h.Repo.FilterExistingSerials(r.Context(), barcodes)
 	if err != nil {
-		serverError(w, "database error checking serial uniqueness", err)
+		serverError(w, "Could not generate barcodes right now. Please try again.", err)
 		return
 	}
 	if len(existing) > 0 {
@@ -118,7 +118,7 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 			respondError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		serverError(w, "failed to create barcode batch", err)
+		serverError(w, "Could not save the barcode batch. Please try again.", err)
 		return
 	}
 
@@ -134,7 +134,7 @@ func (h *Handler) CommitBatch(w http.ResponseWriter, r *http.Request) {
 	batchID := chi.URLParam(r, "batchId")
 	idemKey := r.Header.Get("Idempotency-Key")
 	if idemKey == "" {
-		respondError(w, http.StatusBadRequest, "Idempotency-Key required")
+		respondError(w, http.StatusBadRequest, "This request could not be verified. Please refresh the page and try again.")
 		return
 	}
 
@@ -142,11 +142,11 @@ func (h *Handler) CommitBatch(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
-			respondError(w, http.StatusUnprocessableEntity, "batch not found")
+			respondError(w, http.StatusUnprocessableEntity, "This barcode batch could not be found. Please refresh the page.")
 		case errors.Is(err, repository.ErrConflict):
-			respondError(w, http.StatusConflict, "batch already committed or no drafts found")
+			respondError(w, http.StatusConflict, "This batch has already been added to inventory or has no items left to add.")
 		default:
-			serverError(w, "failed to commit batch", err)
+			serverError(w, "Could not add the batch to inventory. Please try again.", err)
 		}
 		return
 	}
@@ -156,27 +156,27 @@ func (h *Handler) CommitBatch(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RevertBatch(w http.ResponseWriter, r *http.Request) {
 	batchID := chi.URLParam(r, "batchId")
 	if batchID == "" {
-		respondError(w, http.StatusBadRequest, "batchId required")
+		respondError(w, http.StatusBadRequest, "Batch ID is missing.")
 		return
 	}
 
 	err := h.Repo.RevertBatch(r.Context(), batchID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusBadRequest, "no draft records found for batch or batch already committed")
+			respondError(w, http.StatusBadRequest, "This batch can't be cancelled because it has already been added to inventory.")
 			return
 		}
-		serverError(w, "failed to revert batch", err)
+		serverError(w, "Could not cancel the batch. Please try again.", err)
 		return
 	}
 
-	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Batch reverted"})
+	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Barcode batch cancelled."})
 }
 
 func (h *Handler) GetDraftBatches(w http.ResponseWriter, r *http.Request) {
 	drafts, err := h.Repo.GetDraftBatches(r.Context())
 	if err != nil {
-		serverError(w, "failed to fetch draft batches", err)
+		serverError(w, "Could not load draft batches. Please try again.", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: drafts})
@@ -186,7 +186,7 @@ func (h *Handler) GetDraftBatches(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetDashboardStats(w http.ResponseWriter, r *http.Request) {
 	stats, err := h.Repo.GetDashboardStats(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to compute dashboard stats")
+		respondError(w, http.StatusInternalServerError, "Could not load dashboard stats. Please try again.")
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: stats})
@@ -210,7 +210,7 @@ func (h *Handler) GetProducts(w http.ResponseWriter, r *http.Request) {
 
 	res, err := h.Repo.GetProductsSummary(r.Context(), page, limit, search)
 	if err != nil {
-		serverError(w, "failed to fetch products", err)
+		serverError(w, "Could not load products. Please try again.", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: res})
@@ -219,7 +219,7 @@ func (h *Handler) GetProducts(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 	productID := chi.URLParam(r, "id")
 	if productID == "" {
-		respondError(w, http.StatusBadRequest, "missing product ID")
+		respondError(w, http.StatusBadRequest, "Product ID is missing.")
 		return
 	}
 
@@ -227,18 +227,18 @@ func (h *Handler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
-			respondError(w, http.StatusNotFound, "product not found")
+			respondError(w, http.StatusNotFound, "We couldn't find that product. It may have already been deleted.")
 		case errors.Is(err, repository.ErrProductHasActiveItems):
-			respondError(w, http.StatusConflict, "product has sold or in-cart items and cannot be deleted")
+			respondError(w, http.StatusConflict, "This product has sold or in-cart items, so it can't be deleted.")
 		default:
-			serverError(w, "failed to delete product", err)
+			serverError(w, "Could not delete the product. Please try again.", err)
 		}
 		return
 	}
 
 	respondJSON(w, http.StatusOK, models.APIResponse{
 		Status:  "success",
-		Message: fmt.Sprintf("Product and %d associated barcodes deleted successfully", barcodesRemoved),
+		Message: fmt.Sprintf("Product and %d barcode(s) deleted.", barcodesRemoved),
 		Data: map[string]interface{}{
 			"productId":       productID,
 			"barcodesRemoved": barcodesRemoved,
@@ -249,7 +249,7 @@ func (h *Handler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	productID := chi.URLParam(r, "id")
 	if productID == "" {
-		respondError(w, http.StatusBadRequest, "missing product ID")
+		respondError(w, http.StatusBadRequest, "Product ID is missing.")
 		return
 	}
 
@@ -261,16 +261,16 @@ func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		SellingPrice  float64 `json:"sellingPrice"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusUnprocessableEntity, "invalid request payload")
+		respondError(w, http.StatusUnprocessableEntity, "The request could not be read. Please refresh the page and try again.")
 		return
 	}
 
 	if req.ProductType == "" || req.Brand == "" || req.Model == "" {
-		respondError(w, http.StatusBadRequest, "type, brand, and model are required")
+		respondError(w, http.StatusBadRequest, "Product type, brand and model are required.")
 		return
 	}
 	if len(req.ProductType) > 100 || len(req.Brand) > 100 || len(req.Model) > 200 {
-		respondError(w, http.StatusBadRequest, "field values exceed maximum length")
+		respondError(w, http.StatusBadRequest, "Product type and brand must be 100 characters or fewer, and model must be 200 characters or fewer.")
 		return
 	}
 
@@ -278,11 +278,11 @@ func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
-			respondError(w, http.StatusNotFound, "product not found")
+			respondError(w, http.StatusNotFound, "We couldn't find that product. It may have already been deleted.")
 		case errors.Is(err, repository.ErrDuplicateProduct):
-			respondError(w, http.StatusConflict, "a product with these details already exists")
+			respondError(w, http.StatusConflict, "A product with the same type, brand, model and prices already exists.")
 		default:
-			serverError(w, "failed to update product", err)
+			serverError(w, "Could not update the product. Please try again.", err)
 		}
 		return
 	}
@@ -293,16 +293,16 @@ func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) SearchBarcode(w http.ResponseWriter, r *http.Request) {
 	barcodeValue := chi.URLParam(r, "barcodeValue")
 	if barcodeValue == "" {
-		respondError(w, http.StatusBadRequest, "missing barcode value")
+		respondError(w, http.StatusBadRequest, "Barcode is missing.")
 		return
 	}
 	res, err := h.Repo.SearchBarcode(r.Context(), barcodeValue)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "No matching inventory item found")
+			respondError(w, http.StatusNotFound, "No matching item was found in inventory.")
 			return
 		}
-		serverError(w, "failed to search barcode", err)
+		serverError(w, "Could not search for this barcode. Please try again.", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: res})
@@ -312,7 +312,7 @@ func (h *Handler) StageCartItem(w http.ResponseWriter, r *http.Request) {
 	sessionID := chi.URLParam(r, "sessionId")
 	idemKey := r.Header.Get("Idempotency-Key")
 	if idemKey == "" {
-		respondError(w, http.StatusBadRequest, "Idempotency-Key required")
+		respondError(w, http.StatusBadRequest, "This request could not be verified. Please refresh the page and try again.")
 		return
 	}
 
@@ -320,7 +320,7 @@ func (h *Handler) StageCartItem(w http.ResponseWriter, r *http.Request) {
 		Barcode string `json:"barcode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Barcode == "" {
-		respondError(w, http.StatusUnprocessableEntity, "invalid scan payload")
+		respondError(w, http.StatusUnprocessableEntity, "The scanned barcode could not be read. Please scan again.")
 		return
 	}
 
@@ -332,7 +332,7 @@ func (h *Handler) StageCartItem(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, repository.ErrConflict):
 			respondError(w, http.StatusConflict, err.Error())
 		default:
-			serverError(w, "failed to add item to cart", err)
+			serverError(w, "Could not add the item to the cart. Please try again.", err)
 		}
 		return
 	}
@@ -346,10 +346,10 @@ func (h *Handler) UnstageCartItem(w http.ResponseWriter, r *http.Request) {
 	err := h.Repo.UnstageItem(r.Context(), sessionID, barcode)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "item not found in cart")
+			respondError(w, http.StatusNotFound, "This item is not in the cart.")
 			return
 		}
-		serverError(w, "failed to remove item from cart", err)
+		serverError(w, "Could not remove the item from the cart. Please try again.", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Item removed from cart"})
@@ -360,7 +360,7 @@ func (h *Handler) GetCartItems(w http.ResponseWriter, r *http.Request) {
 
 	items, err := h.Repo.GetStagedItems(r.Context(), sessionID)
 	if err != nil {
-		serverError(w, "failed to fetch cart items", err)
+		serverError(w, "Could not load the cart. Please try again.", err)
 		return
 	}
 
@@ -371,7 +371,7 @@ func (h *Handler) CompleteCheckout(w http.ResponseWriter, r *http.Request) {
 	sessionID := chi.URLParam(r, "sessionId")
 	idemKey := r.Header.Get("Idempotency-Key")
 	if idemKey == "" {
-		respondError(w, http.StatusBadRequest, "Idempotency-Key required")
+		respondError(w, http.StatusBadRequest, "This request could not be verified. Please refresh the page and try again.")
 		return
 	}
 
@@ -380,11 +380,11 @@ func (h *Handler) CompleteCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	// Decode may fail if body is empty (default 0), but reject malformed JSON
 	if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil && r.ContentLength > 0 {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondError(w, http.StatusBadRequest, "The checkout request could not be read. Please refresh the page and try again.")
 		return
 	}
 	if reqBody.DiscountAmount < 0 {
-		respondError(w, http.StatusBadRequest, "discount amount cannot be negative")
+		respondError(w, http.StatusBadRequest, "Discount cannot be negative.")
 		return
 	}
 
@@ -392,13 +392,13 @@ func (h *Handler) CompleteCheckout(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrEmptyCart):
-			respondError(w, http.StatusConflict, "cart is empty")
+			respondError(w, http.StatusConflict, "The cart is empty. Add items before checking out.")
 		case errors.Is(err, repository.ErrInvalidDiscount):
-			respondError(w, http.StatusUnprocessableEntity, "discount must be between 0 and the cart total")
+			respondError(w, http.StatusUnprocessableEntity, "Discount must be between 0 and the cart total.")
 		case errors.Is(err, repository.ErrConflict):
 			respondError(w, http.StatusConflict, err.Error())
 		default:
-			serverError(w, "checkout failed", err)
+			serverError(w, "Checkout could not be completed. Please try again.", err)
 		}
 		return
 	}
@@ -422,7 +422,7 @@ func (h *Handler) GetSales(w http.ResponseWriter, r *http.Request) {
 
 	records, err := h.Repo.ListSoldRecords(r.Context(), limit, offset)
 	if err != nil {
-		serverError(w, "failed to fetch sales records", err)
+		serverError(w, "Could not load sales. Please try again.", err)
 		return
 	}
 
@@ -446,14 +446,14 @@ func (h *Handler) GetSales(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ExportSales(w http.ResponseWriter, r *http.Request) {
 	records, err := h.Repo.ListAllSoldRecords(r.Context())
 	if err != nil {
-		serverError(w, "failed to export sales", err)
+		serverError(w, "Could not export sales. Please try again.", err)
 		return
 	}
 
 	var buf bytes.Buffer
 	writer := csv.NewWriter(&buf)
 	if err := writer.Write([]string{"Serial", "Batch ID", "Status", "Session ID", "Sold At", "Product Type", "Brand", "Model", "Purchase Price", "Selling Price"}); err != nil {
-		serverError(w, "failed to export sales", err)
+		serverError(w, "Could not export sales. Please try again.", err)
 		return
 	}
 
@@ -472,13 +472,13 @@ func (h *Handler) ExportSales(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("%v", rec.PurchasePrice),
 			fmt.Sprintf("%v", rec.SellingPrice),
 		}); err != nil {
-			serverError(w, "failed to export sales", err)
+			serverError(w, "Could not export sales. Please try again.", err)
 			return
 		}
 	}
 	writer.Flush()
 	if err := writer.Error(); err != nil {
-		serverError(w, "failed to export sales", err)
+		serverError(w, "Could not export sales. Please try again.", err)
 		return
 	}
 
@@ -496,37 +496,37 @@ func (h *Handler) PurgeSales(w http.ResponseWriter, r *http.Request) {
 		Serials []string `json:"serials"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusUnprocessableEntity, "invalid request payload")
+		respondError(w, http.StatusUnprocessableEntity, "The request could not be read. Please refresh the page and try again.")
 		return
 	}
 	if len(req.Serials) == 0 {
-		respondError(w, http.StatusBadRequest, "serials required")
+		respondError(w, http.StatusBadRequest, "Select at least one sale to remove.")
 		return
 	}
 
 	deleted, err := h.Repo.PurgeSoldSerials(r.Context(), req.Serials)
 	if err != nil {
-		serverError(w, "failed to purge sales", err)
+		serverError(w, "Could not remove the exported sales. Please try again.", err)
 		return
 	}
-	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Exported sales purged", Data: map[string]interface{}{"deleted": deleted}})
+	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Exported sales removed.", Data: map[string]interface{}{"deleted": deleted}})
 }
 
 // GetProductItems returns all barcode items for a product, ordered FIFO (created_at ASC).
 func (h *Handler) GetProductItems(w http.ResponseWriter, r *http.Request) {
 	productID := chi.URLParam(r, "id")
 	if productID == "" {
-		respondError(w, http.StatusBadRequest, "missing product ID")
+		respondError(w, http.StatusBadRequest, "Product ID is missing.")
 		return
 	}
 
 	items, err := h.Repo.GetProductItems(r.Context(), productID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "product not found")
+			respondError(w, http.StatusNotFound, "We couldn't find that product. It may have already been deleted.")
 			return
 		}
-		serverError(w, "failed to fetch product items", err)
+		serverError(w, "Could not load product items. Please try again.", err)
 		return
 	}
 
@@ -537,7 +537,7 @@ func (h *Handler) GetProductItems(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ReleaseFromCart(w http.ResponseWriter, r *http.Request) {
 	serial := chi.URLParam(r, "serial")
 	if serial == "" {
-		respondError(w, http.StatusBadRequest, "missing barcode serial")
+		respondError(w, http.StatusBadRequest, "Barcode is missing.")
 		return
 	}
 
@@ -546,17 +546,17 @@ func (h *Handler) ReleaseFromCart(w http.ResponseWriter, r *http.Request) {
 			respondError(w, http.StatusNotFound, err.Error())
 			return
 		}
-		serverError(w, "failed to release item from cart", err)
+		serverError(w, "Could not return the item to stock. Please try again.", err)
 		return
 	}
-	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Item released from cart"})
+	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Item returned to stock."})
 }
 
 // DeleteBarcode deletes a single barcode item (only IN_STOCK or DRAFT).
 func (h *Handler) DeleteBarcode(w http.ResponseWriter, r *http.Request) {
 	serial := chi.URLParam(r, "serial")
 	if serial == "" {
-		respondError(w, http.StatusBadRequest, "missing barcode serial")
+		respondError(w, http.StatusBadRequest, "Barcode is missing.")
 		return
 	}
 
@@ -564,11 +564,11 @@ func (h *Handler) DeleteBarcode(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
-			respondError(w, http.StatusNotFound, "barcode not found")
+			respondError(w, http.StatusNotFound, "This barcode was not found in inventory.")
 		case errors.Is(err, repository.ErrConflict):
 			respondError(w, http.StatusConflict, err.Error())
 		default:
-			serverError(w, "failed to delete barcode", err)
+			serverError(w, "Could not delete the barcode. Please try again.", err)
 		}
 		return
 	}
