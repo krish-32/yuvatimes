@@ -15,7 +15,11 @@ import GlassCard from "../components/GlassCard";
 import GlassButton from "../components/GlassButton";
 import GlassModal from "../components/GlassModal";
 import ErrorDisplay, { getErrorType } from "../components/ErrorDisplay";
-import { useProductItems, useDeleteBarcode } from "../hooks/useInventoryAPI";
+import {
+  useProductItems,
+  useDeleteBarcode,
+  useReleaseFromCart,
+} from "../hooks/useInventoryAPI";
 import { useCheckoutSession } from "../hooks/useCheckoutSession";
 import { usePosStore } from "../store/usePosStore";
 import { useCartStore } from "../store/useCartStore";
@@ -49,6 +53,7 @@ export default function ProductItems() {
 
   const { mutateAsync: deleteBarcode, isPending: isDeleting } =
     useDeleteBarcode();
+  const { mutateAsync: releaseFromCart } = useReleaseFromCart();
 
   const activeSessionId = usePosStore((state) => state.activeSessionId);
   const { scanItem, removeItem } = useCheckoutSession(activeSessionId);
@@ -93,7 +98,14 @@ export default function ProductItems() {
       queryClient.setQueryData(queryKey, previousItems);
       addToast("error", `Delete failed: ${err.message}`);
     }
-  }, [deletingItem, isDeleting, deleteBarcode, addToast, queryClient, productId]);
+  }, [
+    deletingItem,
+    isDeleting,
+    deleteBarcode,
+    addToast,
+    queryClient,
+    productId,
+  ]);
 
   /* ── Optimistic Add to Cart ───────────────────────────── */
   const handleAddToCart = useCallback(
@@ -121,23 +133,37 @@ export default function ProductItems() {
     [activeSessionId, scanItem, refetch, addToast],
   );
 
-  /* ── Optimistic Remove from Cart ──────────────────────── */
+  /* ── Remove from Cart (this session or any other) ─────── */
   const handleRemoveFromCart = useCallback(
     async (item) => {
-      if (!activeSessionId) return;
+      const inActiveCart = Boolean(
+        activeSessionId &&
+        usePosStore
+          .getState()
+          .sessions.find((s) => s.id === activeSessionId)
+          ?.items.some((i) => (i.serial || i.barcode) === item.serial),
+      );
       setRemovingFromCart(item.serial);
       try {
-        await removeItem(item.serial);
+        if (inActiveCart) {
+          await removeItem(item.serial);
+        } else {
+          // Staged in a cart this browser does not hold: release it on the server
+          await releaseFromCart(item.serial);
+        }
         addToast("success", `Removed ${item.serial} from cart`);
         // Refetch product items to update status
         refetch().catch(() => {});
-      } catch {
-        // Error already handled by useCheckoutSession (toast + rollback)
+      } catch (err) {
+        // Active-cart failures are already toasted by useCheckoutSession
+        if (!inActiveCart) {
+          addToast("error", `Failed to remove from cart: ${err.message}`);
+        }
       } finally {
         setRemovingFromCart(null);
       }
     },
-    [activeSessionId, removeItem, refetch, addToast],
+    [activeSessionId, removeItem, releaseFromCart, refetch, addToast],
   );
 
   if (error) {
@@ -247,9 +273,10 @@ export default function ProductItems() {
                 {items.map((item, idx) => {
                   const itemInCart = cartSerials.has(item.serial);
                   const canDelete =
-                    (item.status === "IN_STOCK" || item.status === "DRAFT") && !itemInCart;
+                    (item.status === "IN_STOCK" || item.status === "DRAFT") &&
+                    !itemInCart;
                   const canPurchase = item.status === "IN_STOCK" && !itemInCart;
-                  const canRemoveFromCart = itemInCart && item.status === "STAGED";
+                  const canRemoveFromCart = item.status === "STAGED";
                   const isAdding = addingToCart === item.serial;
                   const isRemoving = removingFromCart === item.serial;
 
@@ -340,11 +367,14 @@ export default function ProductItems() {
                             </button>
                           )}
 
-                          {!canDelete && !canPurchase && !itemInCart && !canRemoveFromCart && (
-                            <span className="text-xs text-primary-700/40 italic">
-                              No actions
-                            </span>
-                          )}
+                          {!canDelete &&
+                            !canPurchase &&
+                            !itemInCart &&
+                            !canRemoveFromCart && (
+                              <span className="text-xs text-primary-700/40 italic">
+                                No actions
+                              </span>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -404,7 +434,6 @@ export default function ProductItems() {
           </div>
         </div>
       </GlassModal>
-
     </div>
   );
 }

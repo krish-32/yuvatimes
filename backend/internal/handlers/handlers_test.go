@@ -124,6 +124,17 @@ func TestCommitTwiceAndDeleteStagedMessages(t *testing.T) {
 		"cannot delete barcode with status STAGED (only IN_STOCK or DRAFT allowed)")
 }
 
+func TestReleaseFromCartEndpoint(t *testing.T) {
+	h, repo := setup(t)
+	stock(t, repo, "e", "Model E", 10, "E1")
+	call(h, http.MethodPost, "/api/checkout/sessions/other/items", `{"barcode":"E1"}`)
+
+	if rec := call(h, http.MethodPost, "/api/inventory/barcodes/E1/release", ""); rec.Code != http.StatusOK {
+		t.Fatalf("release: status %d, body %s", rec.Code, rec.Body.String())
+	}
+	expectError(t, call(h, http.MethodPost, "/api/inventory/barcodes/E1/release", ""), http.StatusNotFound, "item is not in a cart")
+}
+
 func TestExportKeepsRowsUntilPurge(t *testing.T) {
 	h, repo := setup(t)
 	stock(t, repo, "d", "Model D", 1000000, "D1")

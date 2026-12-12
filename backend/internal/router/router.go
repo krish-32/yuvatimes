@@ -44,6 +44,7 @@ func New(h *handlers.Handler) *chi.Mux {
 			r.Get("/products/{id}/items", h.GetProductItems)
 			r.Get("/barcodes/{barcodeValue}", h.SearchBarcode)
 			r.Delete("/barcodes/{serial}", h.DeleteBarcode)
+			r.Post("/barcodes/{serial}/release", h.ReleaseFromCart)
 		})
 
 		// POS Checkout

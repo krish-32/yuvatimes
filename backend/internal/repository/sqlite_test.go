@@ -218,6 +218,25 @@ func TestPurgeRemovesEmptyProductsOnly(t *testing.T) {
 	}
 }
 
+func TestReleaseStagedItemFromAnySession(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := context.Background()
+	stockItems(t, repo, "b1", "Model A", 10, "A1")
+	if _, err := repo.StageItem(ctx, "other-session", "A1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := repo.ReleaseStagedItem(ctx, "A1"); err != nil {
+		t.Fatalf("ReleaseStagedItem: %v", err)
+	}
+	if err := repo.ReleaseStagedItem(ctx, "A1"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("release of an item not in a cart: got %v, want ErrNotFound", err)
+	}
+	if _, err := repo.StageItem(ctx, "s2", "A1"); err != nil {
+		t.Errorf("released item should be stageable again: %v", err)
+	}
+}
+
 func TestUpdateProductDuplicateReturnsConflict(t *testing.T) {
 	repo := newTestRepo(t)
 	stockItems(t, repo, "b1", "Model X", 10, "X1")

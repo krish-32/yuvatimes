@@ -30,6 +30,8 @@ export const inventoryService = {
   getProductItems: (productId) =>
     api.get(`/api/inventory/products/${productId}/items`),
   deleteBarcode: (serial) => api.delete(`/api/inventory/barcodes/${serial}`),
+  releaseFromCart: (serial) =>
+    api.post(`/api/inventory/barcodes/${serial}/release`),
   getDraftBatches: () => api.get("/api/inventory/barcode-batches/drafts"),
   generateBatch: (payload) =>
     api.post("/api/inventory/barcode-batches", payload),

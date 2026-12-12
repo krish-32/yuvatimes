@@ -662,6 +662,23 @@ func (r *Repository) UnstageItem(ctx context.Context, sessionID, barcode string)
 	return nil
 }
 
+// ReleaseStagedItem returns a STAGED item to IN_STOCK whichever cart holds it, so any staff
+// member can take an item out of a cart that is not open in their own browser.
+func (r *Repository) ReleaseStagedItem(ctx context.Context, serial string) error {
+	res, err := r.DB.ExecContext(ctx, "UPDATE barcodes SET status = 'IN_STOCK', checkout_session_id = NULL WHERE serial = ? AND status = 'STAGED'", serial)
+	if err != nil {
+		return err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return clientError{"item is not in a cart", ErrNotFound}
+	}
+	return nil
+}
+
 // CompleteCheckout sells every STAGED item in the session. The discount is allocated in whole
 // cents, proportional to each item's price using cumulative totals. The last item's share is
 // whatever remains, so the sold prices sum exactly to cartTotal - totalDiscount and no item

@@ -22,7 +22,7 @@ export function useDashboardStats() {
   });
 }
 
-export function useProducts(search = '') {
+export function useProducts(search = "") {
   return useQuery({
     queryKey: inventoryKeys.products(search),
     queryFn: async () => {
@@ -106,6 +106,14 @@ export function useRevertBatch() {
       queryClient.invalidateQueries({ queryKey: inventoryKeys.draftBatches() });
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
+  });
+}
+
+export function useReleaseFromCart() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (serial) => inventoryService.releaseFromCart(serial),
+    onSuccess: () => invalidateAll(queryClient),
   });
 }
 

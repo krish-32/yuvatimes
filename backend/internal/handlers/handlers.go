@@ -533,6 +533,25 @@ func (h *Handler) GetProductItems(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: items})
 }
 
+// ReleaseFromCart removes a STAGED item from whichever cart holds it and returns it to stock.
+func (h *Handler) ReleaseFromCart(w http.ResponseWriter, r *http.Request) {
+	serial := chi.URLParam(r, "serial")
+	if serial == "" {
+		respondError(w, http.StatusBadRequest, "missing barcode serial")
+		return
+	}
+
+	if err := h.Repo.ReleaseStagedItem(r.Context(), serial); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			respondError(w, http.StatusNotFound, err.Error())
+			return
+		}
+		serverError(w, "failed to release item from cart", err)
+		return
+	}
+	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Item released from cart"})
+}
+
 // DeleteBarcode deletes a single barcode item (only IN_STOCK or DRAFT).
 func (h *Handler) DeleteBarcode(w http.ResponseWriter, r *http.Request) {
 	serial := chi.URLParam(r, "serial")
