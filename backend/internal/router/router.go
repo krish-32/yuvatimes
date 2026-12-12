@@ -58,6 +58,7 @@ func New(h *handlers.Handler) *chi.Mux {
 		r.Route("/sales", func(r chi.Router) {
 			r.Get("/", h.GetSales)
 			r.Post("/export", h.ExportSales)
+			r.Post("/purge", h.PurgeSales)
 		})
 
 		r.Route("/v1/barcodes", func(r chi.Router) {

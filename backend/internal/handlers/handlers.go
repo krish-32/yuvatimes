@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -33,6 +35,12 @@ func respondJSON(w http.ResponseWriter, status int, payload interface{}) {
 
 func respondError(w http.ResponseWriter, status int, message string) {
 	respondJSON(w, status, models.APIResponse{Status: "error", Message: message})
+}
+
+// serverError logs the underlying error and returns only a fixed message to the client.
+func serverError(w http.ResponseWriter, message string, err error) {
+	fmt.Printf("[ERROR] %s: %v\n", message, err)
+	respondError(w, http.StatusInternalServerError, message)
 }
 
 func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +85,7 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 	// Single batch DB query to check for collisions, then regenerate any conflicts
 	existing, err := h.Repo.FilterExistingSerials(r.Context(), barcodes)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "database error checking serial uniqueness")
+		serverError(w, "database error checking serial uniqueness", err)
 		return
 	}
 	if len(existing) > 0 {
@@ -106,7 +114,11 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 
 	prod, err := h.Repo.CreateBarcodeBatch(r.Context(), batchID, req.ProductType, req.Brand, req.Model, req.PurchasePrice, req.SellingPrice, barcodes)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		if errors.Is(err, repository.ErrConflict) {
+			respondError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		serverError(w, "failed to create barcode batch", err)
 		return
 	}
 
@@ -128,10 +140,13 @@ func (h *Handler) CommitBatch(w http.ResponseWriter, r *http.Request) {
 
 	res, err := h.Repo.CommitBatch(r.Context(), batchID)
 	if err != nil {
-		if strings.Contains(err.Error(), "expired") || strings.Contains(err.Error(), "not found") {
-			respondError(w, http.StatusUnprocessableEntity, err.Error())
-		} else {
-			respondError(w, http.StatusConflict, err.Error())
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			respondError(w, http.StatusUnprocessableEntity, "batch not found")
+		case errors.Is(err, repository.ErrConflict):
+			respondError(w, http.StatusConflict, "batch already committed or no drafts found")
+		default:
+			serverError(w, "failed to commit batch", err)
 		}
 		return
 	}
@@ -147,7 +162,11 @@ func (h *Handler) RevertBatch(w http.ResponseWriter, r *http.Request) {
 
 	err := h.Repo.RevertBatch(r.Context(), batchID)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		if errors.Is(err, repository.ErrNotFound) {
+			respondError(w, http.StatusBadRequest, "no draft records found for batch or batch already committed")
+			return
+		}
+		serverError(w, "failed to revert batch", err)
 		return
 	}
 
@@ -157,7 +176,7 @@ func (h *Handler) RevertBatch(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetDraftBatches(w http.ResponseWriter, r *http.Request) {
 	drafts, err := h.Repo.GetDraftBatches(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		serverError(w, "failed to fetch draft batches", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: drafts})
@@ -191,7 +210,7 @@ func (h *Handler) GetProducts(w http.ResponseWriter, r *http.Request) {
 
 	res, err := h.Repo.GetProductsSummary(r.Context(), page, limit, search)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		serverError(w, "failed to fetch products", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: res})
@@ -206,10 +225,13 @@ func (h *Handler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 
 	barcodesRemoved, err := h.Repo.DeleteProduct(r.Context(), productID)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			respondError(w, http.StatusNotFound, err.Error())
-		} else {
-			respondError(w, http.StatusInternalServerError, err.Error())
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			respondError(w, http.StatusNotFound, "product not found")
+		case errors.Is(err, repository.ErrProductHasActiveItems):
+			respondError(w, http.StatusConflict, "product has sold or in-cart items and cannot be deleted")
+		default:
+			serverError(w, "failed to delete product", err)
 		}
 		return
 	}
@@ -254,10 +276,13 @@ func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 
 	err := h.Repo.UpdateProduct(r.Context(), productID, req.ProductType, req.Brand, req.Model, req.PurchasePrice, req.SellingPrice)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			respondError(w, http.StatusNotFound, err.Error())
-		} else {
-			respondError(w, http.StatusInternalServerError, err.Error())
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			respondError(w, http.StatusNotFound, "product not found")
+		case errors.Is(err, repository.ErrDuplicateProduct):
+			respondError(w, http.StatusConflict, "a product with these details already exists")
+		default:
+			serverError(w, "failed to update product", err)
 		}
 		return
 	}
@@ -273,11 +298,11 @@ func (h *Handler) SearchBarcode(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.Repo.SearchBarcode(r.Context(), barcodeValue)
 	if err != nil {
-		if err.Error() == "not found" {
+		if errors.Is(err, repository.ErrNotFound) {
 			respondError(w, http.StatusNotFound, "No matching inventory item found")
-		} else {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			return
 		}
+		serverError(w, "failed to search barcode", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: res})
@@ -301,10 +326,13 @@ func (h *Handler) StageCartItem(w http.ResponseWriter, r *http.Request) {
 
 	res, err := h.Repo.StageItem(r.Context(), sessionID, req.Barcode)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
 			respondError(w, http.StatusNotFound, err.Error())
-		} else {
+		case errors.Is(err, repository.ErrConflict):
 			respondError(w, http.StatusConflict, err.Error())
+		default:
+			serverError(w, "failed to add item to cart", err)
 		}
 		return
 	}
@@ -314,14 +342,14 @@ func (h *Handler) StageCartItem(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UnstageCartItem(w http.ResponseWriter, r *http.Request) {
 	sessionID := chi.URLParam(r, "sessionId")
 	barcode := chi.URLParam(r, "serial")
-	
+
 	err := h.Repo.UnstageItem(r.Context(), sessionID, barcode)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			respondError(w, http.StatusNotFound, err.Error())
-		} else {
-			respondError(w, http.StatusInternalServerError, err.Error())
+		if errors.Is(err, repository.ErrNotFound) {
+			respondError(w, http.StatusNotFound, "item not found in cart")
+			return
 		}
+		serverError(w, "failed to remove item from cart", err)
 		return
 	}
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Item removed from cart"})
@@ -329,13 +357,13 @@ func (h *Handler) UnstageCartItem(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) GetCartItems(w http.ResponseWriter, r *http.Request) {
 	sessionID := chi.URLParam(r, "sessionId")
-	
+
 	items, err := h.Repo.GetStagedItems(r.Context(), sessionID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to fetch cart items")
+		serverError(w, "failed to fetch cart items", err)
 		return
 	}
-	
+
 	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: items})
 }
 
@@ -362,10 +390,15 @@ func (h *Handler) CompleteCheckout(w http.ResponseWriter, r *http.Request) {
 
 	res, err := h.Repo.CompleteCheckout(r.Context(), sessionID, reqBody.DiscountAmount)
 	if err != nil {
-		if strings.Contains(err.Error(), "empty") || strings.Contains(err.Error(), "no longer STAGED") {
+		switch {
+		case errors.Is(err, repository.ErrEmptyCart):
+			respondError(w, http.StatusConflict, "cart is empty")
+		case errors.Is(err, repository.ErrInvalidDiscount):
+			respondError(w, http.StatusUnprocessableEntity, "discount must be between 0 and the cart total")
+		case errors.Is(err, repository.ErrConflict):
 			respondError(w, http.StatusConflict, err.Error())
-		} else {
-			respondError(w, http.StatusInternalServerError, err.Error())
+		default:
+			serverError(w, "checkout failed", err)
 		}
 		return
 	}
@@ -381,17 +414,18 @@ func (h *Handler) GetSales(w http.ResponseWriter, r *http.Request) {
 	if err != nil || limit <= 0 {
 		limit = 50
 	}
+	limit = min(limit, repository.MaxPageSize)
 	offset, err := strconv.Atoi(offsetStr)
 	if err != nil || offset < 0 {
 		offset = 0
 	}
 
-	records, err := h.Repo.GetSalesRecords(r.Context(), limit, offset)
+	records, err := h.Repo.ListSoldRecords(r.Context(), limit, offset)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to fetch sales records")
+		serverError(w, "failed to fetch sales records", err)
 		return
 	}
-	
+
 	nextOffset := offset + limit
 	var hasNextPage bool
 	if len(records) == limit {
@@ -401,46 +435,81 @@ func (h *Handler) GetSales(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
-		"data": records,
-		"nextOffset": nextOffset,
+		"data":        records,
+		"nextOffset":  nextOffset,
 		"hasNextPage": hasNextPage,
 	})
 }
 
-// ExportSales generates a CSV of all sales and permanently deletes them from the DB
+// ExportSales builds the sales CSV without deleting anything. The client calls PurgeSales with
+// the returned serials only after the file has been saved.
 func (h *Handler) ExportSales(w http.ResponseWriter, r *http.Request) {
-	records, err := h.Repo.ExportAndPurgeSales(r.Context())
+	records, err := h.Repo.ListAllSoldRecords(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to export sales")
+		serverError(w, "failed to export sales", err)
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/csv")
-	w.Header().Set("Content-Disposition", "attachment;filename=sales_export.csv")
-
-	writer := csv.NewWriter(w)
-	defer writer.Flush()
-
+	var buf bytes.Buffer
+	writer := csv.NewWriter(&buf)
 	if err := writer.Write([]string{"Serial", "Batch ID", "Status", "Session ID", "Sold At", "Product Type", "Brand", "Model", "Purchase Price", "Selling Price"}); err != nil {
-		return // Client likely disconnected; cannot write error response (headers already sent)
+		serverError(w, "failed to export sales", err)
+		return
 	}
 
+	serials := make([]string, 0, len(records))
 	for _, rec := range records {
+		serials = append(serials, rec.Serial)
 		if err := writer.Write([]string{
-			fmt.Sprintf("%v", rec["serial"]),
-			fmt.Sprintf("%v", rec["batchId"]),
-			fmt.Sprintf("%v", rec["status"]),
-			fmt.Sprintf("%v", rec["sessionId"]),
-			fmt.Sprintf("%v", rec["soldAt"]),
-			fmt.Sprintf("%v", rec["productType"]),
-			fmt.Sprintf("%v", rec["brand"]),
-			fmt.Sprintf("%v", rec["model"]),
-			fmt.Sprintf("%v", rec["purchasePrice"]),
-			fmt.Sprintf("%v", rec["sellingPrice"]),
+			rec.Serial,
+			rec.BatchID,
+			rec.Status,
+			rec.SessionID,
+			rec.SoldAt,
+			rec.ProductType,
+			rec.Brand,
+			rec.Model,
+			fmt.Sprintf("%v", rec.PurchasePrice),
+			fmt.Sprintf("%v", rec.SellingPrice),
 		}); err != nil {
-			return // Client likely disconnected
+			serverError(w, "failed to export sales", err)
+			return
 		}
 	}
+	writer.Flush()
+	if err := writer.Error(); err != nil {
+		serverError(w, "failed to export sales", err)
+		return
+	}
+
+	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Data: map[string]interface{}{
+		"csv":     buf.String(),
+		"serials": serials,
+	}})
+}
+
+// PurgeSales permanently deletes exported sales by serial. It runs only after the client has
+// saved the CSV, and it skips any serial that is no longer SOLD.
+func (h *Handler) PurgeSales(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req struct {
+		Serials []string `json:"serials"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondError(w, http.StatusUnprocessableEntity, "invalid request payload")
+		return
+	}
+	if len(req.Serials) == 0 {
+		respondError(w, http.StatusBadRequest, "serials required")
+		return
+	}
+
+	deleted, err := h.Repo.PurgeSoldSerials(r.Context(), req.Serials)
+	if err != nil {
+		serverError(w, "failed to purge sales", err)
+		return
+	}
+	respondJSON(w, http.StatusOK, models.APIResponse{Status: "success", Message: "Exported sales purged", Data: map[string]interface{}{"deleted": deleted}})
 }
 
 // GetProductItems returns all barcode items for a product, ordered FIFO (created_at ASC).
@@ -453,11 +522,11 @@ func (h *Handler) GetProductItems(w http.ResponseWriter, r *http.Request) {
 
 	items, err := h.Repo.GetProductItems(r.Context(), productID)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			respondError(w, http.StatusNotFound, err.Error())
-		} else {
-			respondError(w, http.StatusInternalServerError, "failed to fetch product items")
+		if errors.Is(err, repository.ErrNotFound) {
+			respondError(w, http.StatusNotFound, "product not found")
+			return
 		}
+		serverError(w, "failed to fetch product items", err)
 		return
 	}
 
@@ -474,12 +543,13 @@ func (h *Handler) DeleteBarcode(w http.ResponseWriter, r *http.Request) {
 
 	_, err := h.Repo.DeleteBarcode(r.Context(), serial)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			respondError(w, http.StatusNotFound, err.Error())
-		} else if strings.Contains(err.Error(), "cannot delete") {
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			respondError(w, http.StatusNotFound, "barcode not found")
+		case errors.Is(err, repository.ErrConflict):
 			respondError(w, http.StatusConflict, err.Error())
-		} else {
-			respondError(w, http.StatusInternalServerError, err.Error())
+		default:
+			serverError(w, "failed to delete barcode", err)
 		}
 		return
 	}

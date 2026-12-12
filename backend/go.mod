@@ -8,7 +8,10 @@ require (
 	github.com/tursodatabase/libsql-client-go v0.0.0-20260528064733-9d5d30a29a60
 )
 
-require github.com/boombuler/barcode v1.1.1 // indirect
+require (
+	github.com/boombuler/barcode v1.1.1 // indirect
+	github.com/mattn/go-sqlite3 v1.14.22 // indirect
+)
 
 require (
 	github.com/antlr4-go/antlr/v4 v4.13.0 // indirect

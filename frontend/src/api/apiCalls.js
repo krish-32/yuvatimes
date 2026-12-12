@@ -77,13 +77,13 @@ export const salesService = {
     return response;
   },
   exportAndPurgeSales: async () => {
-    // Download as a Blob
-    const response = await api.post(`/api/sales/export`, null, {
-      responseType: "blob",
-    });
+    // Step 1: the server builds the CSV and returns it with the exported serials. Nothing is deleted yet.
+    const { data } = await api.post(`/api/sales/export`);
 
-    // Create a temporary link to force browser download
-    const url = window.URL.createObjectURL(new Blob([response]));
+    // Step 2: force the browser download
+    const url = window.URL.createObjectURL(
+      new Blob([data.csv], { type: "text/csv" }),
+    );
     const link = document.createElement("a");
     link.href = url;
     link.setAttribute("download", "sales_export.csv");
@@ -93,6 +93,11 @@ export const salesService = {
 
     // Revoke the object URL to free memory
     window.URL.revokeObjectURL(url);
+
+    // Step 3: purge only the serials that were exported
+    if (data.serials.length > 0) {
+      await api.post(`/api/sales/purge`, { serials: data.serials });
+    }
 
     return true;
   },
