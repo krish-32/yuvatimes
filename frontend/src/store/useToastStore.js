@@ -40,7 +40,4 @@ export const useToastStore = create((set) => ({
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
     })),
-
-  /** Remove all toasts */
-  clearAll: () => set({ toasts: [] }),
 }));

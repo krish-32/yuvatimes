@@ -16,9 +16,6 @@ export const useCartStore = create((set, get) => ({
   /** Check if a serial is in the cart */
   isInCart: (serial) => get()._cartSerials.has(serial),
 
-  /** Get the total count of items across all carts */
-  cartCount: () => get()._cartSerials.size,
-
   /** Optimistically add a serial to cart tracking */
   addSerial: (serial) =>
     set((state) => {
@@ -40,9 +37,5 @@ export const useCartStore = create((set, get) => ({
    * Called after fetching updated session data from backend.
    * @param {string[]} serials
    */
-  syncSerials: (serials) =>
-    set({ _cartSerials: new Set(serials) }),
-
-  /** Clear all tracked serials */
-  clearAll: () => set({ _cartSerials: new Set() }),
+  syncSerials: (serials) => set({ _cartSerials: new Set(serials) }),
 }));

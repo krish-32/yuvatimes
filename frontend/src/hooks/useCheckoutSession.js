@@ -34,9 +34,9 @@ export function useCheckoutSession(sessionId) {
   // Sync cart store whenever POS session items change
   useEffect(() => {
     const allSessions = usePosStore.getState().sessions;
-    const allSerials = allSessions.flatMap((s) =>
-      s.items.map((item) => item.serial || item.barcode),
-    ).filter(Boolean);
+    const allSerials = allSessions
+      .flatMap((s) => s.items.map((item) => item.serial || item.barcode))
+      .filter(Boolean);
     syncSerials(allSerials);
   }, [items, syncSerials]);
 
@@ -65,9 +65,8 @@ export function useCheckoutSession(sessionId) {
   // before React re-renders with the updated items array.
   const getCurrentItems = useCallback(
     () =>
-      usePosStore
-        .getState()
-        .sessions.find((s) => s.id === sessionId)?.items || [],
+      usePosStore.getState().sessions.find((s) => s.id === sessionId)?.items ||
+      [],
     [sessionId],
   );
 
@@ -110,7 +109,15 @@ export function useCheckoutSession(sessionId) {
         throw err;
       }
     },
-    [sessionId, getCurrentItems, fetchItems, addSerial, removeSerialFromCart, syncItems, addToast],
+    [
+      sessionId,
+      getCurrentItems,
+      fetchItems,
+      addSerial,
+      removeSerialFromCart,
+      syncItems,
+      addToast,
+    ],
   );
 
   const removeItem = useCallback(
@@ -149,7 +156,15 @@ export function useCheckoutSession(sessionId) {
         setLoading(false);
       }
     },
-    [sessionId, getCurrentItems, fetchItems, syncItems, addSerial, removeSerialFromCart, addToast],
+    [
+      sessionId,
+      getCurrentItems,
+      fetchItems,
+      syncItems,
+      addSerial,
+      removeSerialFromCart,
+      addToast,
+    ],
   );
 
   const completeCheckout = useCallback(
@@ -187,7 +202,6 @@ export function useCheckoutSession(sessionId) {
     loading,
     error,
     completing,
-    fetchItems,
     scanItem,
     removeItem,
     completeCheckout,
