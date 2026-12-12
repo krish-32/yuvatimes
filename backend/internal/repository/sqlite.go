@@ -216,6 +216,9 @@ func (r *Repository) GetDraftBatches(ctx context.Context) ([]map[string]interfac
 			"status":        "DRAFT",
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if drafts == nil {
 		drafts = []map[string]interface{}{}
 	}
@@ -299,6 +302,9 @@ func (r *Repository) FilterExistingSerials(ctx context.Context, serials []string
 		}
 		existing[s] = true
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return existing, nil
 }
 
@@ -373,6 +379,9 @@ func (r *Repository) GetProductsSummary(ctx context.Context, page, limit int, se
 			"purchasePrice": pPrice, "sellingPrice": sPrice,
 			"totalUnits": int(total.Int64), "availableUnits": int(avail.Int64),
 		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return results, nil
 }
@@ -539,6 +548,9 @@ func (r *Repository) GetStagedItems(ctx context.Context, sessionID string) ([]ma
 			},
 		})
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 
 	if items == nil {
 		items = []map[string]interface{}{}
@@ -662,6 +674,9 @@ func (r *Repository) GetSalesRecords(ctx context.Context, limit, offset int) ([]
 		}
 		records = append(records, record)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if records == nil {
 		records = make([]map[string]interface{}, 0)
 	}
@@ -715,6 +730,10 @@ func (r *Repository) ExportAndPurgeSales(ctx context.Context) ([]map[string]inte
 			"sellingPrice":  sPrice,
 		}
 		records = append(records, record)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
 	}
 	rows.Close()
 
@@ -784,6 +803,9 @@ func (r *Repository) GetProductItems(ctx context.Context, productID string) ([]m
 			item["checkoutSessionId"] = sessionID.String
 		}
 		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return items, nil
 }
