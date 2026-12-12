@@ -506,7 +506,7 @@ export default function Inventory() {
           </GlassButton>
           <GlassButton onClick={() => setShowBatchForm(true)}>
             <Plus size={16} />
-            Generate Batch
+            Add Products
           </GlassButton>
         </div>
       </div>
