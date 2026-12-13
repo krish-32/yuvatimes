@@ -60,10 +60,10 @@ func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
 		// 48x24mm: 1mm top margin, and a shorter barcode leaves room for the
 		// serial row between the barcode and the bottom text.
 		font = 32
-		topY = edgeMarginDots
+		topY = 0
 		barY = topY + font + rowGapDots
 		barH = 84
-		bottomY = h - edgeMarginDots - font + shiftDownDots
+		bottomY = h - edgeMarginDots - font + shiftDownDots - dpmm
 		return
 	}
 
