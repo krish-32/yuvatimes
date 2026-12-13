@@ -1,7 +1,9 @@
 import { useInfiniteSales, useExportAndPurgeSales } from "../hooks/useSalesAPI";
 import GlassCard from "../components/GlassCard";
 import GlassButton from "../components/GlassButton";
+import GlassModal from "../components/GlassModal";
 import ErrorDisplay, { getErrorType } from "../components/ErrorDisplay";
+import { useToastStore } from "../store/useToastStore";
 import {
   History,
   Download,
@@ -11,7 +13,7 @@ import {
   Clock,
   CircleDollarSign,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 export default function Sales() {
   const {
@@ -26,13 +28,17 @@ export default function Sales() {
 
   const { mutateAsync: exportAndPurge, isPending: isExporting } =
     useExportAndPurgeSales();
+  const addToast = useToastStore((state) => state.addToast);
+  const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
 
-  const handleExport = async () => {
+  const handleConfirmExport = async () => {
     try {
       await exportAndPurge();
+      setShowPurgeConfirm(false);
     } catch (err) {
       console.error("Failed to export sales", err);
-      alert(err.message);
+      setShowPurgeConfirm(false);
+      addToast("error", err.message);
     }
   };
 
@@ -107,7 +113,7 @@ export default function Sales() {
         </div>
 
         <GlassButton
-          onClick={handleExport}
+          onClick={() => setShowPurgeConfirm(true)}
           isLoading={isExporting}
           variant="primary"
           className="bg-accent-600 hover:bg-accent-500 text-white"
@@ -184,6 +190,42 @@ export default function Sales() {
           </div>
         )}
       </GlassCard>
+
+      {/* Download & Purge confirmation */}
+      <GlassModal
+        open={showPurgeConfirm}
+        onClose={() => setShowPurgeConfirm(false)}
+        title="Download & Purge All?"
+        footer={
+          <>
+            <GlassButton
+              variant="secondary"
+              onClick={() => setShowPurgeConfirm(false)}
+              disabled={isExporting}
+            >
+              Cancel
+            </GlassButton>
+            <GlassButton
+              variant="danger"
+              onClick={handleConfirmExport}
+              isLoading={isExporting}
+            >
+              <Download size={16} />
+              Download & Purge
+            </GlassButton>
+          </>
+        }
+      >
+        <div className="space-y-4 text-sm text-primary-800">
+          <p>
+            Your sales records will be saved to this device first. After that,
+            they will be removed from the system.
+          </p>
+          <p>
+            <strong>Once removed, they cannot be recovered.</strong>
+          </p>
+        </div>
+      </GlassModal>
     </div>
   );
 }
