@@ -99,9 +99,44 @@ func TestCheckoutAllocatesDiscountInCents(t *testing.T) {
 		}
 		total += toCents(rec.SoldPrice)
 	}
-	// cart 30.03 minus discount 10.00 must reconcile exactly
-	if total != 2003 {
-		t.Errorf("sold total = %d cents, want 2003", total)
+	// cart 30.03 minus discount 10.00 is 20.03, which rounds down to 20.00
+	if total != 2000 {
+		t.Errorf("sold total = %d cents, want 2000", total)
+	}
+}
+
+func TestCheckoutRoundsAmountPaidToNearestRupee(t *testing.T) {
+	tests := []struct {
+		name     string
+		price    float64
+		discount float64
+		wantPaid int64
+	}{
+		{"below half rupee rounds down", 125.40, 0, 12500},
+		{"exactly half rupee rounds up", 125.50, 0, 12600},
+		{"above half rupee rounds up", 125.60, 0, 12600},
+		{"below half rupee at 999 rounds down", 999.25, 0, 99900},
+		{"above half rupee at 999 rounds up", 999.75, 0, 100000},
+		{"round-up restores amount after discount", 100.00, 0.50, 10000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newTestRepo(t)
+			stockItems(t, repo, "b1", "Model A", tt.price, "A1")
+			sell(t, repo, "s1", tt.discount, "A1")
+
+			records, err := repo.ListAllSoldRecords(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var total int64
+			for _, rec := range records {
+				total += toCents(rec.SoldPrice)
+			}
+			if total != tt.wantPaid {
+				t.Errorf("amount paid = %d cents, want %d", total, tt.wantPaid)
+			}
+		})
 	}
 }
 

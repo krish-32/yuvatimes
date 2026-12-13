@@ -693,10 +693,10 @@ func (r *Repository) ReleaseStagedItem(ctx context.Context, serial string) error
 	return nil
 }
 
-// CompleteCheckout sells every STAGED item in the session. The discount is allocated in whole
-// cents, proportional to each item's price using cumulative totals. The last item's share is
-// whatever remains, so the sold prices sum exactly to cartTotal - totalDiscount and no item
-// can go below zero.
+// CompleteCheckout sells every STAGED item in the session. The amount paid is cartTotal -
+// totalDiscount rounded to the nearest rupee. The difference is allocated in whole cents,
+// proportional to each item's price using cumulative totals. The last item's share is whatever
+// remains, so the sold prices sum exactly to the amount paid and no item can go below zero.
 func (r *Repository) CompleteCheckout(ctx context.Context, sessionID string, totalDiscount float64) (map[string]interface{}, error) {
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -740,13 +740,17 @@ func (r *Repository) CompleteCheckout(ctx context.Context, sessionID string, tot
 	if discountCents < 0 || discountCents > cartCents {
 		return nil, ErrInvalidDiscount
 	}
+	// The round-off is folded into the same allocation as the discount, so a rounded-up
+	// amount raises the sold prices and a rounded-down amount lowers them.
+	payableCents := roundToRupee(cartCents - discountCents)
+	reductionCents := cartCents - payableCents
 
 	var cumulativeCents, allocatedCents int64
 	for _, item := range items {
 		cumulativeCents += item.priceCents
 		var targetCents int64
 		if cartCents > 0 {
-			targetCents = discountCents * cumulativeCents / cartCents
+			targetCents = reductionCents * cumulativeCents / cartCents
 		}
 		itemDiscount := targetCents - allocatedCents
 		allocatedCents = targetCents
@@ -776,6 +780,12 @@ func (r *Repository) CompleteCheckout(ctx context.Context, sessionID string, tot
 // toCents converts a currency amount to whole cents, rounding to the nearest cent.
 func toCents(amount float64) int64 {
 	return int64(math.Round(amount * 100))
+}
+
+// roundToRupee rounds a non-negative amount in cents to the nearest whole rupee. Exactly 50 paise
+// rounds up.
+func roundToRupee(cents int64) int64 {
+	return (cents + 50) / 100 * 100
 }
 
 // soldRecordsSelect lists SOLD barcodes with their products. Serial is the last sort key,

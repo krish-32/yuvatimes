@@ -14,6 +14,12 @@ import { usePosStore } from "../store/usePosStore";
 import { useBrowserPrint } from "../hooks/useBrowserPrint";
 import { generateReceiptZpl } from "../utils/receiptZpl";
 import { zplToPdfBlob, sharePdf, canShareFiles } from "../utils/zplPdf";
+import { roundToRupeePaise } from "../utils/helpers";
+
+const DISCOUNT_TYPE_OPTIONS = [
+  { type: "rupees", label: "₹" },
+  { type: "percentage", label: "%" },
+];
 
 export default function POS() {
   const activeSessionId = usePosStore((state) => state.activeSessionId);
@@ -67,6 +73,7 @@ export default function POS() {
         items,
         subtotal,
         discountAmount: calculatedDiscountAmount,
+        roundOff,
         totalDue: total,
       };
 
@@ -122,27 +129,35 @@ export default function POS() {
   };
 
   // Performance Optimization: Cache these calculations
-  const { subtotal, total, calculatedDiscountAmount } = useMemo(() => {
-    const calculatedSubtotal = items.reduce(
-      (sum, item) => sum + (item.sellingPrice || item.price || 0),
-      0,
-    );
+  const { subtotal, total, roundOff, calculatedDiscountAmount } =
+    useMemo(() => {
+      const calculatedSubtotal = items.reduce(
+        (sum, item) => sum + (item.sellingPrice || item.price || 0),
+        0,
+      );
 
-    let discountAmt = 0;
-    if (discountType === "percentage") {
-      discountAmt = calculatedSubtotal * (discount / 100);
-    } else {
-      discountAmt = discount;
-    }
-    // Keep the discount within [0, subtotal]; the server rejects anything outside that range.
-    discountAmt = Math.min(Math.max(discountAmt, 0), calculatedSubtotal);
+      let discountAmt = 0;
+      if (discountType === "percentage") {
+        discountAmt = calculatedSubtotal * (discount / 100);
+      } else {
+        discountAmt = discount;
+      }
+      // Keep the discount within [0, subtotal]; the server rejects anything outside that range.
+      discountAmt = Math.min(Math.max(discountAmt, 0), calculatedSubtotal);
 
-    return {
-      subtotal: calculatedSubtotal,
-      total: Math.max(0, calculatedSubtotal - discountAmt),
-      calculatedDiscountAmount: discountAmt,
-    };
-  }, [items, discount, discountType]);
+      // Round the amount to pay to the nearest rupee, in paise, matching the server.
+      const subtotalPaise = Math.round(calculatedSubtotal * 100);
+      const discountPaise = Math.round(discountAmt * 100);
+      const beforeRoundPaise = subtotalPaise - discountPaise;
+      const payablePaise = roundToRupeePaise(beforeRoundPaise);
+
+      return {
+        subtotal: calculatedSubtotal,
+        total: payablePaise / 100,
+        roundOff: (payablePaise - beforeRoundPaise) / 100,
+        calculatedDiscountAmount: discountAmt,
+      };
+    }, [items, discount, discountType]);
 
   if (!activeSessionId) {
     return (
@@ -197,64 +212,87 @@ export default function POS() {
           />
 
           {/* Cart Summary & Action */}
-          <GlassCard className="!bg-primary-900/5 !border-primary-500/10">
-            <div className="space-y-3">
-              <div className="flex justify-between text-primary-700/70">
-                <span>Subtotal</span>
-                <span>₹{subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between items-center text-primary-700/70">
-                <div className="flex items-center gap-2">
-                  <span>Offer / Discount</span>
-                  <div className="flex bg-white/30 rounded overflow-hidden shadow-inner">
-                    <button
-                      className={`px-2 py-0.5 text-xs font-semibold ${discountType === "rupees" ? "bg-primary-500 text-white shadow" : "hover:bg-white/50 text-primary-600"}`}
-                      onClick={() => setDiscountType(activeSessionId, "rupees")}
-                    >
-                      ₹
-                    </button>
-                    <button
-                      className={`px-2 py-0.5 text-xs font-semibold ${discountType === "percentage" ? "bg-primary-500 text-white shadow" : "hover:bg-white/50 text-primary-600"}`}
-                      onClick={() =>
-                        setDiscountType(activeSessionId, "percentage")
-                      }
-                    >
-                      %
-                    </button>
-                  </div>
-                </div>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="0"
-                    value={discount === 0 ? "" : discount}
-                    onChange={(e) =>
-                      setDiscount(activeSessionId, Number(e.target.value) || 0)
-                    }
-                    className="glass-input w-24 pl-3 pr-6 py-1.5 text-right font-mono text-sm bg-white/40"
-                    placeholder="0"
-                  />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-primary-700/40 text-xs font-bold pointer-events-none">
-                    {discountType === "percentage" ? "%" : "₹"}
+          <GlassCard className="!p-5 lg:!p-6 !bg-white/50 shadow-glass-lg">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              {/* Left: subtotal and offer / discount */}
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-base font-medium text-primary-700/80">
+                    Subtotal
                   </span>
+                  <span className="text-lg font-semibold text-primary-800 tabular-nums">
+                    ₹{subtotal.toFixed(2)}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="block text-base font-medium text-primary-700/80">
+                    Offer / Discount
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 gap-1 rounded-xl bg-white/50 p-1 shadow-inner">
+                      {DISCOUNT_TYPE_OPTIONS.map(({ type, label }) => (
+                        <button
+                          key={type}
+                          type="button"
+                          aria-pressed={discountType === type}
+                          onClick={() => setDiscountType(activeSessionId, type)}
+                          className={`h-12 px-4 rounded-lg text-base font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${discountType === type ? "bg-primary-500 text-white shadow-md" : "text-primary-700 hover:bg-white/70"}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type="number"
+                        min="0"
+                        inputMode="decimal"
+                        aria-label="Discount value"
+                        value={discount === 0 ? "" : discount}
+                        onChange={(e) =>
+                          setDiscount(
+                            activeSessionId,
+                            Number(e.target.value) || 0,
+                          )
+                        }
+                        className="glass-input h-12 w-full pl-4 pr-10 text-right text-lg font-semibold tabular-nums bg-white/70 border-primary-300/60"
+                        placeholder="0"
+                      />
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-base font-bold text-primary-700/60 pointer-events-none">
+                        {discountType === "percentage" ? "%" : "₹"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-primary-900/10 flex justify-between items-end">
-                <div>
-                  <span className="block text-sm text-primary-700/60">
-                    Total Due
+              {/* Right: round off, amount to pay and checkout action */}
+              <div className="flex flex-col gap-4">
+                {roundOff !== 0 && (
+                  <div className="flex items-center justify-between text-base text-primary-700/80">
+                    <span>Round Off</span>
+                    <span className="font-semibold text-primary-800 tabular-nums">
+                      {roundOff > 0 ? "+" : "-"}₹{Math.abs(roundOff).toFixed(2)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="rounded-2xl border border-primary-400/30 bg-primary-500/15 px-5 py-4 shadow-inner">
+                  <span className="block text-sm font-semibold uppercase tracking-wider text-primary-700/80">
+                    Amount to Pay
                   </span>
-                  <span className="font-display text-2xl font-bold text-primary-800">
+                  <span className="block mt-1 font-display text-3xl lg:text-4xl font-bold text-primary-900 tabular-nums">
                     ₹{total.toFixed(2)}
                   </span>
                 </div>
+
                 <GlassButton
                   onClick={() => setShowCompleteModal(true)}
                   disabled={items.length === 0 || completing}
-                  className="!px-6"
+                  className="w-full !py-4 !text-lg !rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-300"
                 >
-                  <Receipt size={18} />
+                  <Receipt size={20} />
                   Complete Sale
                 </GlassButton>
               </div>
@@ -306,8 +344,16 @@ export default function POS() {
                 -₹{calculatedDiscountAmount.toFixed(2)}
               </span>
             </div>
+            {roundOff !== 0 && (
+              <div className="flex justify-between text-sm text-primary-700/70">
+                <span>Round Off</span>
+                <span>
+                  {roundOff > 0 ? "+" : "-"}₹{Math.abs(roundOff).toFixed(2)}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between font-display font-bold text-primary-800 text-base pt-2 border-t border-white/20">
-              <span>Total Due</span>
+              <span>Amount to Pay</span>
               <span>₹{total.toFixed(2)}</span>
             </div>
           </div>

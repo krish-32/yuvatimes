@@ -21,3 +21,13 @@ export function generateUUID() {
 export function unwrapList(response) {
   return Array.isArray(response) ? response : response.data || [];
 }
+
+/**
+ * Rounds an amount in paise to the nearest whole rupee; 50 paise or more rounds up.
+ * Matches the rounding applied by the server during checkout.
+ * @param {number} paise - Non-negative whole paise.
+ * @returns {number} Rounded amount in paise.
+ */
+export function roundToRupeePaise(paise) {
+  return Math.floor((paise + 50) / 100) * 100;
+}

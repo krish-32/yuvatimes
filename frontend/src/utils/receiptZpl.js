@@ -15,6 +15,7 @@
  * @param {number} data.subtotal
  * @param {number} data.discountAmount
  * @param {number} data.totalDue
+ * @param {number} [data.roundOff] - Rounding adjustment added to reach totalDue; shown only when non-zero.
  * @returns {{ zpl: string, size: string }}
  */
 
@@ -86,8 +87,15 @@ function numberToWords(num) {
 }
 
 export function generateReceiptZpl(data) {
-  const { storeName, sessionId, items, subtotal, discountAmount, totalDue } =
-    data;
+  const {
+    storeName,
+    sessionId,
+    items,
+    subtotal,
+    discountAmount,
+    roundOff = 0,
+    totalDue,
+  } = data;
   const now = new Date();
 
   // Format dates manually for ZPL
@@ -196,6 +204,12 @@ export function generateReceiptZpl(data) {
     block += `^FO${labelX},${y}^A0N,30,30^FB250,1,0,R^FDDiscount^FS\n`;
     block += `^FO${valX},${y}^A0N,30,30^FB${valWidth},1,0,R^FD-${totalDiscount.toFixed(2)}^FS\n`;
     y += 40;
+
+    if (roundOff !== 0) {
+      block += `^FO${labelX},${y}^A0N,30,30^FB250,1,0,R^FDRound Off^FS\n`;
+      block += `^FO${valX},${y}^A0N,30,30^FB${valWidth},1,0,R^FD${roundOff > 0 ? "+" : "-"}${Math.abs(roundOff).toFixed(2)}^FS\n`;
+      y += 40;
+    }
 
     block += `^FO${labelX},${y}^A0N,35,35^FB250,1,0,R^FDTOTAL^FS\n`;
     block += `^FO${valX},${y}^A0N,35,35^FB${valWidth},1,0,R^FD${Number(totalDue).toFixed(2)}^FS\n`;
