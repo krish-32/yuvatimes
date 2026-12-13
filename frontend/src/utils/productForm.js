@@ -13,7 +13,7 @@ export const CLOCK_TYPE = "Clock";
 
 // Brand and model character limits. Clock labels are smaller, so clocks allow fewer characters.
 const BRAND_MODEL_LIMITS = {
-  standard: { brand: 12, model: 12 },
+  standard: { brand: 12, model: 11 },
   clock: { brand: 8, model: 11 },
 };
 

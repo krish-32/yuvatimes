@@ -933,7 +933,6 @@ export default function Inventory() {
               value={batchForm.brand}
               onChange={(e) => updateBatchField("brand", e.target.value)}
               placeholder="e.g. Rolex"
-              maxLength={getBrandModelLimits(batchForm.productType).brand}
               error={batchErrors.brand}
             />
             <GlassInput
@@ -941,7 +940,6 @@ export default function Inventory() {
               value={batchForm.model}
               onChange={(e) => updateBatchField("model", e.target.value)}
               placeholder="e.g. Submariner"
-              maxLength={getBrandModelLimits(batchForm.productType).model}
               error={batchErrors.model}
             />
             <GlassInput

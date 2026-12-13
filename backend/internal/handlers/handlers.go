@@ -59,7 +59,7 @@ func hasZPLControlChars(values ...string) bool {
 // for the product type, or "" when both fit. Clock labels allow fewer characters than watches
 // and other categories. The limits match the frontend in utils/productForm.js.
 func brandModelLengthError(productType, brand, model string) string {
-	brandMax, modelMax := 12, 12
+	brandMax, modelMax := 12, 11
 	if strings.EqualFold(strings.TrimSpace(productType), "clock") {
 		brandMax, modelMax = 8, 11
 	}
