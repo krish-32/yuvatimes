@@ -70,10 +70,12 @@ export function useGenerateBatch() {
     mutationFn: async (payload) => {
       return await inventoryService.generateBatch(payload);
     },
-    onSuccess: () => {
-      // Invalidate drafts so the UI instantly shows the new draft batch
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.draftBatches() });
-    },
+    onSuccess: () =>
+      // Clear cached inventory and dashboard data so the next read is fresh
+      Promise.all([
+        queryClient.resetQueries({ queryKey: inventoryKeys.all }),
+        queryClient.resetQueries({ queryKey: dashboardKeys.all }),
+      ]),
   });
 }
 
@@ -103,10 +105,12 @@ export function useRevertBatch() {
     mutationFn: async (batchId) => {
       return await inventoryService.revertBatch(batchId);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.draftBatches() });
-      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
-    },
+    onSuccess: () =>
+      // Clear cached inventory and dashboard data so the next read is fresh
+      Promise.all([
+        queryClient.resetQueries({ queryKey: inventoryKeys.all }),
+        queryClient.resetQueries({ queryKey: dashboardKeys.all }),
+      ]),
   });
 }
 
