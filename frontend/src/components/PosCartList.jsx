@@ -1,5 +1,5 @@
-import { ShoppingCart, Loader2, Trash2 } from 'lucide-react';
-import GlassCard from './GlassCard';
+import { ShoppingCart, Loader2, Trash2 } from "lucide-react";
+import GlassCard from "./GlassCard";
 
 export default function PosCartList({ items, loading, onRemove }) {
   /* ── Cart body (avoids nested ternary – SonarQube S3358) ── */
@@ -60,16 +60,16 @@ export default function PosCartList({ items, loading, onRemove }) {
     <GlassCard className="!p-0 overflow-hidden flex flex-col flex-1 h-full">
       <div className="flex items-center gap-2 px-6 py-4 border-b border-white/30">
         <ShoppingCart className="text-primary-600" size={20} />
-        <h2 className="font-display font-semibold text-primary-800">Current Cart</h2>
+        <h2 className="font-display text-lg font-semibold text-primary-800">
+          Current Cart
+        </h2>
         <span className="ml-auto text-sm text-primary-700/60">
-          {items.length} item{items.length !== 1 ? 's' : ''}
+          {items.length} item{items.length !== 1 ? "s" : ""}
         </span>
       </div>
 
       {/* Cart items */}
-      <div className="flex-1 overflow-y-auto max-h-[400px]">
-        {cartBody}
-      </div>
+      <div className="flex-1 overflow-y-auto max-h-[400px]">{cartBody}</div>
     </GlassCard>
   );
 }

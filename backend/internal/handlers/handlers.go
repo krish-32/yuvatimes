@@ -68,6 +68,10 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "Product type and brand must be 100 characters or fewer, and model must be 200 characters or fewer.")
 		return
 	}
+	if req.PurchasePrice < 0 || req.SellingPrice < 0 {
+		respondError(w, http.StatusBadRequest, "Prices cannot be negative.")
+		return
+	}
 
 	batchID := uuid.New().String()
 
@@ -271,6 +275,10 @@ func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(req.ProductType) > 100 || len(req.Brand) > 100 || len(req.Model) > 200 {
 		respondError(w, http.StatusBadRequest, "Product type and brand must be 100 characters or fewer, and model must be 200 characters or fewer.")
+		return
+	}
+	if req.PurchasePrice < 0 || req.SellingPrice < 0 {
+		respondError(w, http.StatusBadRequest, "Prices cannot be negative.")
 		return
 	}
 

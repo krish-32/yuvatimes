@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import GlassCard from "../components/GlassCard";
 import GlassInput from "../components/GlassInput";
+import GlassSelect from "../components/GlassSelect";
 import GlassButton from "../components/GlassButton";
 import GlassModal from "../components/GlassModal";
 import ErrorDisplay, { getErrorType } from "../components/ErrorDisplay";
@@ -37,6 +38,24 @@ import { useBrowserPrint } from "../hooks/useBrowserPrint";
 import { useToastStore } from "../store/useToastStore";
 import { inventoryKeys } from "../lib/queryClient";
 import { zplToPdfBlob, sharePdf, canShareFiles } from "../utils/zplPdf";
+import {
+  PRODUCT_TYPES,
+  OTHERS_TYPE,
+  getLabelSizeForType,
+  splitProductType,
+  joinProductType,
+  validateProductForm,
+} from "../utils/productForm";
+
+const EMPTY_BATCH_FORM = {
+  productType: "Watch",
+  customCategory: "",
+  brand: "",
+  model: "",
+  purchasePrice: "",
+  sellingPrice: "",
+  quantity: 1,
+};
 
 export default function Inventory() {
   const navigate = useNavigate();
@@ -78,12 +97,6 @@ export default function Inventory() {
   const [sharing, setSharing] = useState(false);
   const [shareSupported] = useState(() => canShareFiles());
 
-  // Label size selection (mm). Presets: 50x25 (watch) and 50x50 (clock),
-  // plus a custom size.
-  const [labelSize, setLabelSize] = useState("50x25");
-  const [customWidth, setCustomWidth] = useState(50);
-  const [customHeight, setCustomHeight] = useState(25);
-
   // Revoke the preview object URL when the Step 1 modal is closed.
   useEffect(() => {
     if (workflowStep !== 1 && previewUrl) {
@@ -92,18 +105,20 @@ export default function Inventory() {
     }
   }, [workflowStep, previewUrl]);
 
-  // Clear the previous preview whenever label dimensions change.
+  // Clear the previous preview whenever the active batch (and its label size) changes.
   useEffect(() => {
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
     }
-  }, [labelSize, customWidth, customHeight]);
+  }, [activeWorkflowBatch]);
 
   const { mutateAsync: updateProduct, isPending: isUpdatingProduct } =
     useUpdateProduct();
   const [editingProduct, setEditingProduct] = useState(null);
   const [editForm, setEditForm] = useState(null);
+  const [editErrors, setEditErrors] = useState({});
+  const [editError, setEditError] = useState(null);
 
   /* ── Delete state ──────────────────────────────────────────── */
   const { mutateAsync: deleteProduct, isPending: isDeleting } =
@@ -129,31 +144,48 @@ export default function Inventory() {
   const openEditModal = (product) => {
     setEditingProduct(product);
     setEditForm({
-      productType: product.productType || "",
+      ...splitProductType(product.productType || ""),
       brand: product.brand || "",
       model: product.model || "",
       purchasePrice: product.purchasePrice || "",
       sellingPrice: product.sellingPrice || "",
     });
+    setEditErrors({});
+    setEditError(null);
+  };
+
+  const closeEditModal = () => {
+    setEditingProduct(null);
+    setEditErrors({});
+    setEditError(null);
+  };
+
+  const updateEditField = (name, value) => {
+    setEditForm((prev) => ({ ...prev, [name]: value }));
+    setEditErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
   const handleUpdateProduct = async () => {
     if (!editingProduct?.id) return;
+    const errors = validateProductForm(editForm);
+    setEditErrors(errors);
+    setEditError(null);
+    if (Object.keys(errors).length > 0) return;
     try {
       await updateProduct({
         id: editingProduct.id,
         payload: {
-          productType: editForm.productType,
-          brand: editForm.brand,
-          model: editForm.model,
+          productType: joinProductType(editForm),
+          brand: editForm.brand.trim(),
+          model: editForm.model.trim(),
           purchasePrice: Number.parseFloat(editForm.purchasePrice) || 0,
           sellingPrice: Number.parseFloat(editForm.sellingPrice) || 0,
         },
       });
-      setEditingProduct(null);
+      closeEditModal();
       addToast("success", "Product updated successfully");
     } catch (err) {
-      addToast("error", err.message);
+      setEditError(err.message);
     }
   };
 
@@ -189,15 +221,23 @@ export default function Inventory() {
   };
 
   /* ── Batch form ────────────────────────────────────────────── */
-  const [batchForm, setBatchForm] = useState({
-    productType: "watch",
-    brand: "",
-    model: "",
-    purchasePrice: "",
-    sellingPrice: "",
-    quantity: 1,
-  });
+  const [batchForm, setBatchForm] = useState(EMPTY_BATCH_FORM);
+  const [batchErrors, setBatchErrors] = useState({});
+  const [batchError, setBatchError] = useState(null);
   const [formError, setFormError] = useState(null);
+  const [discardingBatch, setDiscardingBatch] = useState(null);
+
+  const closeBatchForm = () => {
+    setShowBatchForm(false);
+    setBatchForm(EMPTY_BATCH_FORM);
+    setBatchErrors({});
+    setBatchError(null);
+  };
+
+  const updateBatchField = (name, value) => {
+    setBatchForm((prev) => ({ ...prev, [name]: value }));
+    setBatchErrors((prev) => ({ ...prev, [name]: undefined }));
+  };
 
   const handleRefresh = async () => {
     await Promise.all([refetchProducts(), refetchBatches()]);
@@ -205,19 +245,18 @@ export default function Inventory() {
 
   const handleGenerateBatch = async (e) => {
     e.preventDefault();
-    setFormError(null);
-    if (!batchForm.brand || !batchForm.model) {
-      setFormError("Brand and model are required");
-      return;
-    }
+    const errors = validateProductForm(batchForm, { withQuantity: true });
+    setBatchErrors(errors);
+    setBatchError(null);
+    if (Object.keys(errors).length > 0) return;
     try {
       const payload = {
-        productType: batchForm.productType,
-        brand: batchForm.brand,
-        model: batchForm.model,
+        productType: joinProductType(batchForm),
+        brand: batchForm.brand.trim(),
+        model: batchForm.model.trim(),
         purchasePrice: Number.parseFloat(batchForm.purchasePrice) || 0,
         sellingPrice: Number.parseFloat(batchForm.sellingPrice) || 0,
-        quantity: parseInt(batchForm.quantity, 10) || 1,
+        quantity: parseInt(batchForm.quantity, 10),
       };
       const response = await generateBatch(payload);
       const data = response.data || response;
@@ -238,39 +277,25 @@ export default function Inventory() {
       setActiveWorkflowBatch(batch);
       setWorkflowStep(1);
 
-      setShowBatchForm(false);
-      setBatchForm({
-        productType: "watch",
-        brand: "",
-        model: "",
-        purchasePrice: "",
-        sellingPrice: "",
-        quantity: 1,
-      });
+      closeBatchForm();
 
       // UI instantly refreshes because useGenerateBatch invalidates the draftBatches query!
     } catch (err) {
-      setFormError(err.message);
+      setBatchError(err.message);
     }
   };
 
-  // Resolve the selected label size into mm dimensions and a Labelary size string.
+  // Label size follows the batch's product type (Clock 48x48mm, others 48x24mm).
   // Labelary expects the size in inches; use whole-inch values (e.g. "2x1",
-  // "2x2") to avoid API failures with decimal sizes. For 50x25mm with 2+ serials,
-  // stickers are printed two per page side by side (100x25mm -> "4x1").
+  // "2x2") to avoid API failures with decimal sizes. For 48x24mm with 2+ serials,
+  // stickers are printed two per page side by side (96x24mm -> "4x1").
   const getLabelSize = useCallback(() => {
-    let widthMM = 50;
-    let heightMM = 25;
-    if (labelSize === "50x50") {
-      widthMM = 50;
-      heightMM = 50;
-    } else if (labelSize === "custom") {
-      widthMM = Number(customWidth) || 50;
-      heightMM = Number(customHeight) || 25;
-    }
+    const { widthMM, heightMM } = getLabelSizeForType(
+      activeWorkflowBatch?.productType,
+    );
 
     const serialCount = activeWorkflowBatch?.serials?.length || 1;
-    const sideBySide = heightMM === 25 && serialCount >= 2;
+    const sideBySide = heightMM === 24 && serialCount >= 2;
     const renderWidthMM = sideBySide ? widthMM * 2 : widthMM;
 
     const labelarySize = `${Math.round(renderWidthMM / 25.4)}x${Math.round(heightMM / 25.4)}`;
@@ -280,7 +305,7 @@ export default function Inventory() {
       sizeStr: `${widthMM}x${heightMM}`,
       labelarySize,
     };
-  }, [labelSize, customWidth, customHeight, activeWorkflowBatch]);
+  }, [activeWorkflowBatch]);
 
   // Fetch the ZPL code for the active workflow batch from the backend.
   const getBatchZpl = useCallback(async () => {
@@ -389,6 +414,12 @@ export default function Inventory() {
     } finally {
       setActionBatchId(null);
     }
+  };
+
+  const handleConfirmDiscard = async () => {
+    if (!discardingBatch) return;
+    await handleRevert(discardingBatch);
+    setDiscardingBatch(null);
   };
 
   /* ── Catalog table body (avoids nested ternary – SonarQube S3358) ── */
@@ -588,7 +619,7 @@ export default function Inventory() {
       <GlassCard className="!p-0 overflow-hidden">
         <div className="flex items-center gap-2 px-6 py-4 border-b border-white/30">
           <Package className="text-primary-600" size={20} />
-          <h2 className="font-display font-semibold text-primary-800">
+          <h2 className="font-display text-lg font-semibold text-primary-800">
             Product Catalog
           </h2>
           {hasActiveSearch && (
@@ -682,7 +713,7 @@ export default function Inventory() {
                   <div className="flex items-center gap-2">
                     <GlassButton
                       variant="danger"
-                      onClick={() => handleRevert(batch)}
+                      onClick={() => setDiscardingBatch(batch)}
                       isLoading={isReverting && actionBatchId === batch.batchId}
                     >
                       Discard
@@ -752,56 +783,16 @@ export default function Inventory() {
               <span className="font-semibold">Selling Price</span>
               <span>₹{activeWorkflowBatch?.sellingPrice}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between border-b border-white/20 pb-2">
               <span className="font-semibold">Labels to Print</span>
               <span>{activeWorkflowBatch?.serials?.length || 0}</span>
             </div>
-          </div>
-
-          {/* Label size selector */}
-          <div className="space-y-2">
-            <span className="text-sm font-semibold">Label Size</span>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { value: "50x25", label: "50×25mm", hint: "Watch" },
-                { value: "50x50", label: "50×50mm", hint: "Clock" },
-                { value: "custom", label: "Custom", hint: "Set size" },
-              ].map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setLabelSize(opt.value)}
-                  className={`px-3 py-2 rounded-xl border text-sm font-medium transition-colors ${
-                    labelSize === opt.value
-                      ? "bg-primary-500 text-white border-primary-500 shadow"
-                      : "bg-white/40 text-primary-700 border-white/50 hover:bg-white/60"
-                  }`}
-                >
-                  {opt.label}
-                  <span className="block text-[10px] font-normal opacity-80">
-                    {opt.hint}
-                  </span>
-                </button>
-              ))}
+            <div className="flex justify-between">
+              <span className="font-semibold">Label Size</span>
+              <span>
+                {getLabelSize().widthMM}×{getLabelSize().heightMM}mm
+              </span>
             </div>
-            {labelSize === "custom" && (
-              <div className="grid grid-cols-2 gap-3">
-                <GlassInput
-                  label="Width (mm)"
-                  type="number"
-                  min="10"
-                  value={customWidth}
-                  onChange={(e) => setCustomWidth(Number(e.target.value))}
-                />
-                <GlassInput
-                  label="Height (mm)"
-                  type="number"
-                  min="10"
-                  value={customHeight}
-                  onChange={(e) => setCustomHeight(Number(e.target.value))}
-                />
-              </div>
-            )}
           </div>
 
           {/* Barcode preview */}
@@ -880,14 +871,11 @@ export default function Inventory() {
       {/* Generate Batch Modal */}
       <GlassModal
         open={showBatchForm}
-        onClose={() => setShowBatchForm(false)}
+        onClose={closeBatchForm}
         title="Generate Barcode Batch"
         footer={
           <>
-            <GlassButton
-              variant="secondary"
-              onClick={() => setShowBatchForm(false)}
-            >
+            <GlassButton variant="secondary" onClick={closeBatchForm}>
               Cancel
             </GlassButton>
             <GlassButton onClick={handleGenerateBatch} isLoading={isGenerating}>
@@ -898,41 +886,60 @@ export default function Inventory() {
         }
       >
         <form onSubmit={handleGenerateBatch} className="space-y-4">
+          {batchError && (
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-secondary-500/20 border border-secondary-400/50">
+              <AlertCircle
+                className="text-secondary-600 mt-0.5 shrink-0"
+                size={18}
+              />
+              <p className="text-sm text-secondary-700">{batchError}</p>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <GlassInput
+            <GlassSelect
               label="Product Type"
               value={batchForm.productType}
-              onChange={(e) =>
-                setBatchForm({ ...batchForm, productType: e.target.value })
-              }
-              placeholder="watch"
-            />
+              onChange={(e) => updateBatchField("productType", e.target.value)}
+              error={batchErrors.productType}
+            >
+              {PRODUCT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </GlassSelect>
+            {batchForm.productType === OTHERS_TYPE && (
+              <GlassInput
+                label="Category"
+                value={batchForm.customCategory}
+                onChange={(e) =>
+                  updateBatchField("customCategory", e.target.value)
+                }
+                placeholder="e.g. Strap"
+                error={batchErrors.customCategory}
+              />
+            )}
             <GlassInput
               label="Quantity"
               type="number"
               min="1"
               value={batchForm.quantity}
-              onChange={(e) =>
-                setBatchForm({ ...batchForm, quantity: e.target.value })
-              }
+              onChange={(e) => updateBatchField("quantity", e.target.value)}
+              error={batchErrors.quantity}
             />
             <GlassInput
               label="Brand"
               value={batchForm.brand}
-              onChange={(e) =>
-                setBatchForm({ ...batchForm, brand: e.target.value })
-              }
+              onChange={(e) => updateBatchField("brand", e.target.value)}
               placeholder="e.g. Rolex"
-              required
+              error={batchErrors.brand}
             />
             <GlassInput
               label="Model"
               value={batchForm.model}
-              onChange={(e) =>
-                setBatchForm({ ...batchForm, model: e.target.value })
-              }
+              onChange={(e) => updateBatchField("model", e.target.value)}
               placeholder="e.g. Submariner"
-              required
+              error={batchErrors.model}
             />
             <GlassInput
               label="Purchase Price (₹)"
@@ -941,9 +948,10 @@ export default function Inventory() {
               min="0"
               value={batchForm.purchasePrice}
               onChange={(e) =>
-                setBatchForm({ ...batchForm, purchasePrice: e.target.value })
+                updateBatchField("purchasePrice", e.target.value)
               }
               placeholder="0.00"
+              error={batchErrors.purchasePrice}
             />
             <GlassInput
               label="Selling Price (₹)"
@@ -951,10 +959,9 @@ export default function Inventory() {
               step="0.01"
               min="0"
               value={batchForm.sellingPrice}
-              onChange={(e) =>
-                setBatchForm({ ...batchForm, sellingPrice: e.target.value })
-              }
+              onChange={(e) => updateBatchField("sellingPrice", e.target.value)}
               placeholder="0.00"
+              error={batchErrors.sellingPrice}
             />
           </div>
           <p className="text-xs text-primary-700/50">
@@ -967,13 +974,13 @@ export default function Inventory() {
       {/* Edit Product Modal */}
       <GlassModal
         open={!!editingProduct}
-        onClose={() => setEditingProduct(null)}
+        onClose={closeEditModal}
         title="Edit Product"
         footer={
           <>
             <GlassButton
               variant="secondary"
-              onClick={() => setEditingProduct(null)}
+              onClick={closeEditModal}
               disabled={isUpdatingProduct}
             >
               Cancel
@@ -981,9 +988,6 @@ export default function Inventory() {
             <GlassButton
               onClick={handleUpdateProduct}
               isLoading={isUpdatingProduct}
-              disabled={
-                !editForm?.productType || !editForm?.brand || !editForm?.model
-              }
             >
               Save Changes
             </GlassButton>
@@ -992,32 +996,56 @@ export default function Inventory() {
       >
         {editForm && (
           <div className="space-y-4 pt-2">
-            <GlassInput
+            {editError && (
+              <div className="flex items-start gap-3 p-3 rounded-xl bg-secondary-500/20 border border-secondary-400/50">
+                <AlertCircle
+                  className="text-secondary-600 mt-0.5 shrink-0"
+                  size={18}
+                />
+                <p className="text-sm text-secondary-700">{editError}</p>
+              </div>
+            )}
+            <GlassSelect
               label="Product Type"
               value={editForm.productType}
-              onChange={(e) =>
-                setEditForm({ ...editForm, productType: e.target.value })
-              }
-              placeholder="e.g. watch, strap"
-              required
-            />
+              onChange={(e) => updateEditField("productType", e.target.value)}
+              error={editErrors.productType}
+            >
+              {!editForm.productType && (
+                <option value="" disabled>
+                  Select a type
+                </option>
+              )}
+              {PRODUCT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </GlassSelect>
+            {editForm.productType === OTHERS_TYPE && (
+              <GlassInput
+                label="Category"
+                value={editForm.customCategory}
+                onChange={(e) =>
+                  updateEditField("customCategory", e.target.value)
+                }
+                placeholder="e.g. Strap"
+                error={editErrors.customCategory}
+              />
+            )}
             <GlassInput
               label="Brand"
               value={editForm.brand}
-              onChange={(e) =>
-                setEditForm({ ...editForm, brand: e.target.value })
-              }
+              onChange={(e) => updateEditField("brand", e.target.value)}
               placeholder="e.g. Rolex"
-              required
+              error={editErrors.brand}
             />
             <GlassInput
               label="Model"
               value={editForm.model}
-              onChange={(e) =>
-                setEditForm({ ...editForm, model: e.target.value })
-              }
+              onChange={(e) => updateEditField("model", e.target.value)}
               placeholder="e.g. Submariner"
-              required
+              error={editErrors.model}
             />
             <div className="grid grid-cols-2 gap-4">
               <GlassInput
@@ -1027,9 +1055,10 @@ export default function Inventory() {
                 min="0"
                 value={editForm.purchasePrice}
                 onChange={(e) =>
-                  setEditForm({ ...editForm, purchasePrice: e.target.value })
+                  updateEditField("purchasePrice", e.target.value)
                 }
                 placeholder="0.00"
+                error={editErrors.purchasePrice}
               />
               <GlassInput
                 label="Selling Price (₹)"
@@ -1038,11 +1067,51 @@ export default function Inventory() {
                 min="0"
                 value={editForm.sellingPrice}
                 onChange={(e) =>
-                  setEditForm({ ...editForm, sellingPrice: e.target.value })
+                  updateEditField("sellingPrice", e.target.value)
                 }
                 placeholder="0.00"
+                error={editErrors.sellingPrice}
               />
             </div>
+          </div>
+        )}
+      </GlassModal>
+
+      {/* ── Discard Confirmation Modal ───────────────────────── */}
+      <GlassModal
+        open={!!discardingBatch}
+        onClose={() => setDiscardingBatch(null)}
+        title="Discard Item?"
+        footer={
+          <>
+            <GlassButton
+              variant="secondary"
+              onClick={() => setDiscardingBatch(null)}
+              disabled={isReverting}
+            >
+              Cancel
+            </GlassButton>
+            <GlassButton
+              variant="danger"
+              onClick={handleConfirmDiscard}
+              isLoading={isReverting}
+            >
+              <Trash2 size={16} />
+              Discard
+            </GlassButton>
+          </>
+        }
+      >
+        {discardingBatch && (
+          <div className="space-y-4 text-sm text-primary-800">
+            <p>
+              The draft batch for{" "}
+              <strong>
+                {discardingBatch.brand} {discardingBatch.model}
+              </strong>{" "}
+              with {discardingBatch.serials.length} barcode(s) will be removed.
+              This cannot be undone.
+            </p>
           </div>
         )}
       </GlassModal>
@@ -1051,7 +1120,7 @@ export default function Inventory() {
       <GlassModal
         open={!!deletingProduct}
         onClose={() => setDeletingProduct(null)}
-        title="Delete Product"
+        title="Delete Product?"
         footer={
           <>
             <GlassButton
@@ -1067,7 +1136,7 @@ export default function Inventory() {
               isLoading={isDeleting}
             >
               <Trash2 size={16} />
-              Delete Permanently
+              Confirm Delete
             </GlassButton>
           </>
         }

@@ -236,7 +236,7 @@ export default function ProductItems() {
         <GlassCard className="!p-0 overflow-hidden">
           <div className="flex items-center gap-2 px-6 py-4 border-b border-white/30">
             <Tag className="text-primary-600" size={20} />
-            <h2 className="font-display font-semibold text-primary-800">
+            <h2 className="font-display text-lg font-semibold text-primary-800">
               Barcode Items
             </h2>
             <span className="ml-auto text-sm text-primary-700/60">
@@ -290,7 +290,7 @@ export default function ProductItems() {
                         itemInCart ? "bg-primary-500/5" : ""
                       }`}
                     >
-                      <td className="px-6 py-4 text-xs text-primary-700/50 font-mono">
+                      <td className="px-6 py-4 text-sm text-primary-700/50 font-mono">
                         {idx + 1}
                       </td>
                       <td className="px-6 py-4">
@@ -315,7 +315,7 @@ export default function ProductItems() {
                       <td className="px-6 py-4 text-sm text-primary-700/60">
                         {formatDate(item.createdAt)}
                       </td>
-                      <td className="px-6 py-4 text-xs font-mono text-primary-700/50">
+                      <td className="px-6 py-4 text-sm font-mono text-primary-700/50">
                         {item.batchId ? `${item.batchId.slice(0, 8)}…` : "—"}
                       </td>
                       <td className="px-6 py-4">

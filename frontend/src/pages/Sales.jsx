@@ -138,7 +138,7 @@ export default function Sales() {
       <GlassCard className="!p-0 overflow-hidden">
         <div className="flex items-center gap-2 px-6 py-4 border-b border-white/30">
           <History className="text-primary-600" size={20} />
-          <h2 className="font-display font-semibold text-primary-800">
+          <h2 className="font-display text-lg font-semibold text-primary-800">
             Sold Items
           </h2>
         </div>

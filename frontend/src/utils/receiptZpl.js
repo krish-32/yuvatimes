@@ -22,13 +22,38 @@
 /** Convert a number to words (Indian numbering system: lakhs/crores). */
 function numberToWords(num) {
   const ones = [
-    "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
-    "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen",
-    "Sixteen", "Seventeen", "Eighteen", "Nineteen",
+    "",
+    "One",
+    "Two",
+    "Three",
+    "Four",
+    "Five",
+    "Six",
+    "Seven",
+    "Eight",
+    "Nine",
+    "Ten",
+    "Eleven",
+    "Twelve",
+    "Thirteen",
+    "Fourteen",
+    "Fifteen",
+    "Sixteen",
+    "Seventeen",
+    "Eighteen",
+    "Nineteen",
   ];
   const tens = [
-    "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy",
-    "Eighty", "Ninety",
+    "",
+    "",
+    "Twenty",
+    "Thirty",
+    "Forty",
+    "Fifty",
+    "Sixty",
+    "Seventy",
+    "Eighty",
+    "Ninety",
   ];
 
   const twoDigits = (n) => {
@@ -62,7 +87,8 @@ function numberToWords(num) {
 }
 
 export function generateReceiptZpl(data) {
-  const { storeName, sessionId, items, subtotal, discountAmount, totalDue } = data;
+  const { storeName, sessionId, items, subtotal, discountAmount, totalDue } =
+    data;
   const now = new Date();
 
   // Format dates manually for ZPL
@@ -72,13 +98,14 @@ export function generateReceiptZpl(data) {
   const timeStr = now.toLocaleTimeString("en-GB", { hour12: false });
   const dateStr = `${day}/${month}/${year} ${timeStr}`;
 
-  // A5 Dimensions at 8dpmm (203 dpi)
-  // Width: 5.83 inches -> ~1184 dots
-  // Length: 8.27 inches -> ~1678 dots
+  // A5 portrait (148 x 210 mm) at 8 dots/mm, with 10 mm (80 dot) margins on every side.
   const pageWidth = 1184;
-  const pageHeight = 1678;
-  const contentWidth = 900;
-  const marginX = Math.floor((pageWidth - contentWidth) / 2); // 142
+  const pageHeight = 1680;
+  const marginX = 80;
+  const contentWidth = pageWidth - marginX * 2; // 1024
+  const qtyX = marginX + 594;
+  const rateX = marginX + 737;
+  const amountX = marginX + contentWidth - 100;
 
   const rawId = sessionId.replace("pos-", "").replace(/-/g, "");
   const displayInvoiceNo = `INV${year}${month}${day}-${rawId.substring(0, 4).toUpperCase()}`;
@@ -87,26 +114,26 @@ export function generateReceiptZpl(data) {
 ^LL${pageHeight}
 ^PW${pageWidth}
 
-^FO0,60^A0N,60,60^FB${pageWidth},1,0,C^FD${storeName || "YUVA TIMES"}^FS
-^FO0,135^A0N,30,30^FB${pageWidth},1,0,C^FDOpp. J.P. Hospital, B.H. Road, Nelamangala^FS
-^FO0,175^A0N,28,28^FB${pageWidth},1,0,C^FDAuthorised Sales & Service For: TITAN, SONATA (A TATA Product), fastrack^FS
+^FO0,80^A0N,60,60^FB${pageWidth},1,0,C^FD${storeName || "YUVA TIMES"}^FS
+^FO0,155^A0N,30,30^FB${pageWidth},1,0,C^FDOpp. J.P. Hospital, B.H. Road, Nelamangala^FS
+^FO0,195^A0N,28,28^FB${pageWidth},1,0,C^FDAuthorised Sales & Service For: TITAN, SONATA (A TATA Product), fastrack^FS
 
-^FO0,235^A0N,40,40^FB${pageWidth},1,0,C^FDService Bill^FS
+^FO0,255^A0N,40,40^FB${pageWidth},1,0,C^FDService Bill^FS
 
-^FO${marginX},295^A0N,35,35^FDInvoice No: ${displayInvoiceNo}^FS
-^FO${marginX},345^A0N,30,30^FDCustomer: WALK-IN CUSTOMER^FS
-^FO${marginX + contentWidth - 400},345^A0N,30,30^FDDate: ${dateStr}^FS
+^FO${marginX},315^A0N,35,35^FDInvoice No: ${displayInvoiceNo}^FS
+^FO${marginX},365^A0N,30,30^FDCustomer: WALK-IN CUSTOMER^FS
+^FO${marginX + contentWidth - 400},365^A0N,30,30^FDDate: ${dateStr}^FS
 
-^FO${marginX},395^GB${contentWidth},3,3^FS
+^FO${marginX},415^GB${contentWidth},3,3^FS
 
-^FO${marginX},415^A0N,30,30^FDDescription^FS
-^FO${marginX + 520},415^A0N,30,30^FDQty^FS
-^FO${marginX + 650},415^A0N,30,30^FDRate^FS
-^FO${marginX + 800},415^A0N,30,30^FB100,1,0,R^FDAmount^FS
-^FO${marginX},455^GB${contentWidth},3,3^FS
+^FO${marginX},435^A0N,30,30^FDDescription^FS
+^FO${qtyX},435^A0N,30,30^FDQty^FS
+^FO${rateX},435^A0N,30,30^FDRate^FS
+^FO${amountX},435^A0N,30,30^FB100,1,0,R^FDAmount^FS
+^FO${marginX},475^GB${contentWidth},3,3^FS
 `;
 
-  let currentY = 475;
+  let currentY = 495;
 
   // Group identical items
   const groupedItems = {};
@@ -134,11 +161,11 @@ export function generateReceiptZpl(data) {
     // Description
     zpl += `^FO${marginX},${currentY}^A0N,28,28^FD${gItem.name.substring(0, 30).toUpperCase()}^FS\n`;
     // Qty
-    zpl += `^FO${marginX + 520},${currentY}^A0N,28,28^FD${gItem.qty}^FS\n`;
+    zpl += `^FO${qtyX},${currentY}^A0N,28,28^FD${gItem.qty}^FS\n`;
     // Rate
-    zpl += `^FO${marginX + 650},${currentY}^A0N,28,28^FD${gItem.price.toFixed(2)}^FS\n`;
+    zpl += `^FO${rateX},${currentY}^A0N,28,28^FD${gItem.price.toFixed(2)}^FS\n`;
     // Amount
-    zpl += `^FO${marginX + 800},${currentY}^A0N,28,28^FB100,1,0,R^FD${lineTotal.toFixed(2)}^FS\n`;
+    zpl += `^FO${amountX},${currentY}^A0N,28,28^FB100,1,0,R^FD${lineTotal.toFixed(2)}^FS\n`;
     currentY += 40;
   });
 

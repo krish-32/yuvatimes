@@ -239,7 +239,7 @@ func (r *Repository) CommitBatch(ctx context.Context, batchID string) (map[strin
 
 func (r *Repository) GetDraftBatches(ctx context.Context) ([]map[string]interface{}, error) {
 	query := `
-		SELECT b.batch_id, b.serial, p.brand, p.model, p.purchase_price, p.selling_price
+		SELECT b.batch_id, b.serial, p.product_type, p.brand, p.model, p.purchase_price, p.selling_price
 		FROM barcodes b
 		JOIN products p ON b.product_id = p.id
 		WHERE b.status = 'DRAFT'
@@ -252,21 +252,21 @@ func (r *Repository) GetDraftBatches(ctx context.Context) ([]map[string]interfac
 	defer rows.Close()
 
 	type draftBatch struct {
-		brand, model   string
-		pPrice, sPrice float64
-		serials        []string
+		productType, brand, model string
+		pPrice, sPrice            float64
+		serials                   []string
 	}
 	batches := make(map[string]*draftBatch)
 	var order []string
 	for rows.Next() {
-		var batchID, serial, brand, model string
+		var batchID, serial, productType, brand, model string
 		var pPrice, sPrice float64
-		if err := rows.Scan(&batchID, &serial, &brand, &model, &pPrice, &sPrice); err != nil {
+		if err := rows.Scan(&batchID, &serial, &productType, &brand, &model, &pPrice, &sPrice); err != nil {
 			return nil, err
 		}
 		b, ok := batches[batchID]
 		if !ok {
-			b = &draftBatch{brand: brand, model: model, pPrice: pPrice, sPrice: sPrice}
+			b = &draftBatch{productType: productType, brand: brand, model: model, pPrice: pPrice, sPrice: sPrice}
 			batches[batchID] = b
 			order = append(order, batchID)
 		}
@@ -281,6 +281,7 @@ func (r *Repository) GetDraftBatches(ctx context.Context) ([]map[string]interfac
 		b := batches[batchID]
 		drafts = append(drafts, map[string]interface{}{
 			"batchId":       batchID,
+			"productType":   b.productType,
 			"brand":         b.brand,
 			"model":         b.model,
 			"purchasePrice": b.pPrice,
