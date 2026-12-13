@@ -152,6 +152,28 @@ func TestGenerateWatchTagZPL_50x25mmTopTextAndBarcodeMoveUpward(t *testing.T) {
 	}
 }
 
+func TestGenerateWatchTagZPL_Clock48x48PriceRow(t *testing.T) {
+	clock := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 48, 48)
+
+	if !strings.Contains(clock, "^FO16,151^A0N,180,88^FB360,1,0,C^FDRs. 1500^FS") {
+		t.Error("48x48 price should be one full-width centered row in a large font below the barcode")
+	}
+	if !strings.Contains(clock, "^FO16,351^A0N,33,33^FB360,1,0,R^FD"+storeName+"^FS") {
+		t.Error("48x48 Yuva Times should sit on its own line at the existing font size and bottom position")
+	}
+}
+
+func TestGenerateWatchTagZPL_48x24LayoutUnchanged(t *testing.T) {
+	watch := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 48, 24)
+
+	if !strings.Contains(watch, "^FO16,160^A0N,32,32^FB180,1,0,L^FDRs. 1500^FS") {
+		t.Error("48x24 price layout should remain unchanged")
+	}
+	if !strings.Contains(watch, "^FO196,160^A0N,32,32^FB180,1,0,R^FD"+storeName+"^FS") {
+		t.Error("48x24 store name layout should remain unchanged")
+	}
+}
+
 // itoa formats an int without pulling in strconv for a single helper.
 func itoa(n int) string {
 	if n == 0 {

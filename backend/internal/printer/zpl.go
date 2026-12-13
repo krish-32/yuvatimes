@@ -92,6 +92,13 @@ func barModuleWidth(w int, serial string) int {
 // storeName is printed at the bottom-right corner of every label.
 const storeName = "Yuva Times"
 
+// clockPriceHeightDots and clockPriceWidthDots size the single-row price on
+// the 48x48mm label.
+const (
+	clockPriceHeightDots = 180
+	clockPriceWidthDots  = 88
+)
+
 // labelFields returns the ZPL field commands for one label. The label is
 // w dots wide and h dots tall. Layout:
 //   - top-left: brand, top-right: model
@@ -132,6 +139,7 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 
 	storeFont := font
 	amountFont := font
+	amountFontW := font
 	amountWidth := half
 	amountY := bottomY
 	storeY := bottomY
@@ -143,11 +151,24 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		amountAlignment = "C"
 		storeFont = font
 		amountFont = 72
+		amountFontW = 72
 		amountWidth = avail
 		amountY = 220
 		storeY = 326
 		storeWidth = avail
 		storeAlignment = "C"
+		storeX = leftMargin
+	}
+	if w == 384 && h == 384 {
+		// 48x48mm (Clock): the price is one full-width row in a large font,
+		// filling the space between the barcode and the store name. The store
+		// name keeps its existing font, margin and bottom position.
+		amountFont = clockPriceHeightDots
+		amountFontW = clockPriceWidthDots
+		amountWidth = avail
+		amountY = barY + barH + rowGapDots
+		amountAlignment = "C"
+		storeWidth = avail
 		storeX = leftMargin
 	}
 
@@ -160,7 +181,7 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		leftMargin, topY, font, font, half, brand,
 		leftMargin+half, topY, font, font, half, model,
 		bars,
-		leftMargin, amountY, amountFont, amountFont, amountWidth, amountAlignment, "Rs. "+price,
+		leftMargin, amountY, amountFont, amountFontW, amountWidth, amountAlignment, "Rs. "+price,
 		storeX, storeY, storeFont, storeFont, storeWidth, storeAlignment, storeName,
 	)
 }
