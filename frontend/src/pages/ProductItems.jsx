@@ -264,9 +264,6 @@ export default function ProductItems() {
                       <Clock size={14} /> Created
                     </div>
                   </th>
-                  <th className="text-left text-xs font-semibold text-primary-700/60 uppercase tracking-wide px-6 py-3">
-                    Batch
-                  </th>
                   <th className="text-right text-xs font-semibold text-primary-700/60 uppercase tracking-wide px-6 py-3">
                     Actions
                   </th>
@@ -314,9 +311,6 @@ export default function ProductItems() {
                       </td>
                       <td className="px-6 py-4 text-sm text-primary-700/60">
                         {formatDate(item.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 text-sm font-mono text-primary-700/50">
-                        {item.batchId ? `${item.batchId.slice(0, 8)}…` : "—"}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-2 flex-wrap">

@@ -5,9 +5,8 @@
  *   - Document type: Service Bill
  *   - Invoice No + Date + Customer
  *   - Items table (Description | Qty | Rate | Amount)
- *   - Sub Total / Discount / TOTAL / paid
- *   - Signatory: For YUVA TIMES
- *   - Terms & Notes at bottom
+ *   - Footer anchored to the bottom margin: Sub Total / Discount / TOTAL / paid,
+ *     Signatory, Terms & Notes and thank-you note
  *
  * @param {Object} data
  * @param {string} data.storeName
@@ -102,6 +101,7 @@ export function generateReceiptZpl(data) {
   const pageWidth = 1184;
   const pageHeight = 1680;
   const marginX = 80;
+  const marginBottom = 80;
   const contentWidth = pageWidth - marginX * 2; // 1024
   const qtyX = marginX + 594;
   const rateX = marginX + 737;
@@ -173,58 +173,70 @@ export function generateReceiptZpl(data) {
     currentY += 40;
   });
 
-  zpl += `^FO${marginX},${currentY}^GB${contentWidth},2,2^FS\n`;
-  currentY += 30;
-
   const totalDiscount = Number(discountAmount || 0);
-
-  // Totals section (right aligned)
-  const labelX = marginX + contentWidth - 400;
-  const valX = marginX + contentWidth - 150;
-  const valWidth = 150;
-
-  zpl += `^FO${labelX},${currentY}^A0N,30,30^FB250,1,0,R^FDSub Total^FS\n`;
-  zpl += `^FO${valX},${currentY}^A0N,30,30^FB${valWidth},1,0,R^FD${Number(subtotal).toFixed(2)}^FS\n`;
-  currentY += 40;
-
-  zpl += `^FO${labelX},${currentY}^A0N,30,30^FB250,1,0,R^FDDiscount^FS\n`;
-  zpl += `^FO${valX},${currentY}^A0N,30,30^FB${valWidth},1,0,R^FD-${totalDiscount.toFixed(2)}^FS\n`;
-  currentY += 40;
-
-  zpl += `^FO${labelX},${currentY}^A0N,35,35^FB250,1,0,R^FDTOTAL^FS\n`;
-  zpl += `^FO${valX},${currentY}^A0N,35,35^FB${valWidth},1,0,R^FD${Number(totalDue).toFixed(2)}^FS\n`;
-  currentY += 40;
-
-  zpl += `^FO${labelX},${currentY}^A0N,30,30^FB250,1,0,R^FDpaid^FS\n`;
-  zpl += `^FO${valX},${currentY}^A0N,30,30^FB${valWidth},1,0,R^FD${Number(totalDue).toFixed(2)}^FS\n`;
-  currentY += 50;
-
-  zpl += `^FO${marginX},${currentY}^GB${contentWidth},2,2^FS\n`;
-  currentY += 30;
-
-  // Amount in words
   const amountWords = `Rupees ${numberToWords(Math.floor(Number(totalDue)))} Only`;
-  zpl += `^FO${marginX},${currentY}^A0N,28,28^FD${amountWords.substring(0, 60)}^FS\n`;
-  currentY += 50;
 
-  // Signatory
-  zpl += `^FO${marginX + contentWidth - 300},${currentY}^A0N,28,28^FDFor YUVA TIMES^FS\n`;
-  currentY += 60;
+  // Footer (totals to thank-you note) is built from a start line so it can be
+  // anchored to the bottom margin. The gap left after the items is preserved.
+  const buildFooter = (startY) => {
+    const labelX = marginX + contentWidth - 400;
+    const valX = marginX + contentWidth - 150;
+    const valWidth = 150;
+    let y = startY;
+    let block = "";
 
-  // Terms & Notes
-  zpl += `^FO${marginX},${currentY}^GB${contentWidth},2,2^FS\n`;
-  currentY += 30;
-  zpl += `^FO${marginX},${currentY}^A0N,25,25^FDTERMS & NOTES:^FS\n`;
-  currentY += 35;
-  zpl += `^FO${marginX},${currentY}^A0N,25,25^FDWarranty: Guaranteed for Serviced Watches 6 Months. One year for Battery^FS\n`;
-  currentY += 30;
-  zpl += `^FO${marginX},${currentY}^A0N,25,25^FDCollection Policy: Watch Given to Service Should Be taken within 3 Months^FS\n`;
-  currentY += 30;
-  zpl += `^FO${marginX},${currentY}^A0N,25,25^FDor Else After 3 Months Watch will not be Returned^FS\n`;
-  currentY += 50;
+    block += `^FO${marginX},${y}^GB${contentWidth},2,2^FS\n`;
+    y += 30;
 
-  // Thank you
-  zpl += `^FO0,${currentY}^A0N,30,30^FB${pageWidth},1,0,C^FDThank You ! Please Come Again !^FS\n`;
+    // Totals section (right aligned)
+    block += `^FO${labelX},${y}^A0N,30,30^FB250,1,0,R^FDSub Total^FS\n`;
+    block += `^FO${valX},${y}^A0N,30,30^FB${valWidth},1,0,R^FD${Number(subtotal).toFixed(2)}^FS\n`;
+    y += 40;
+
+    block += `^FO${labelX},${y}^A0N,30,30^FB250,1,0,R^FDDiscount^FS\n`;
+    block += `^FO${valX},${y}^A0N,30,30^FB${valWidth},1,0,R^FD-${totalDiscount.toFixed(2)}^FS\n`;
+    y += 40;
+
+    block += `^FO${labelX},${y}^A0N,35,35^FB250,1,0,R^FDTOTAL^FS\n`;
+    block += `^FO${valX},${y}^A0N,35,35^FB${valWidth},1,0,R^FD${Number(totalDue).toFixed(2)}^FS\n`;
+    y += 40;
+
+    block += `^FO${labelX},${y}^A0N,30,30^FB250,1,0,R^FDpaid^FS\n`;
+    block += `^FO${valX},${y}^A0N,30,30^FB${valWidth},1,0,R^FD${Number(totalDue).toFixed(2)}^FS\n`;
+    y += 50;
+
+    block += `^FO${marginX},${y}^GB${contentWidth},2,2^FS\n`;
+    y += 30;
+
+    // Amount in words
+    block += `^FO${marginX},${y}^A0N,28,28^FD${amountWords.substring(0, 60)}^FS\n`;
+    y += 50;
+
+    // Signatory
+    block += `^FO${marginX + contentWidth - 300},${y}^A0N,28,28^FDFor YUVA TIMES^FS\n`;
+    y += 60;
+
+    // Terms & Notes
+    block += `^FO${marginX},${y}^GB${contentWidth},2,2^FS\n`;
+    y += 30;
+    block += `^FO${marginX},${y}^A0N,25,25^FDTERMS & NOTES:^FS\n`;
+    y += 35;
+    block += `^FO${marginX},${y}^A0N,25,25^FDWarranty: Guaranteed for Serviced Watches 6 Months. One year for Battery^FS\n`;
+    y += 30;
+    block += `^FO${marginX},${y}^A0N,25,25^FDCollection Policy: Watch Given to Service Should Be taken within 3 Months^FS\n`;
+    y += 30;
+    block += `^FO${marginX},${y}^A0N,25,25^FDor Else After 3 Months Watch will not be Returned^FS\n`;
+    y += 50;
+
+    // Thank you
+    block += `^FO0,${y}^A0N,30,30^FB${pageWidth},1,0,C^FDThank You ! Please Come Again !^FS\n`;
+    y += 30;
+
+    return { zpl: block, height: y - startY };
+  };
+
+  const footerHeight = buildFooter(0).height;
+  zpl += buildFooter(pageHeight - marginBottom - footerHeight).zpl;
 
   zpl += `^XZ`;
 

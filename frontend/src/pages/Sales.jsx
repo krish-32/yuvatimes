@@ -8,7 +8,6 @@ import {
   Loader2,
   Package,
   Tag,
-  Hash,
   Clock,
   CircleDollarSign,
 } from "lucide-react";
@@ -44,7 +43,7 @@ export default function Sales() {
   if (isLoading) {
     salesRows = (
       <tr>
-        <td colSpan={6} className="py-12 text-center text-primary-700/50">
+        <td colSpan={5} className="py-12 text-center text-primary-700/50">
           <Loader2 className="animate-spin mx-auto mb-2" size={24} />
           Loading sales records...
         </td>
@@ -53,7 +52,7 @@ export default function Sales() {
   } else if (isEmpty) {
     salesRows = (
       <tr>
-        <td colSpan={6} className="py-16 text-center text-primary-700/40">
+        <td colSpan={5} className="py-16 text-center text-primary-700/40">
           <History size={40} className="mx-auto mb-3 opacity-50" />
           <p className="text-sm">No sales records found.</p>
         </td>
@@ -81,9 +80,6 @@ export default function Sales() {
               <span className="font-mono text-sm text-primary-800 bg-primary-900/5 px-2 py-1 rounded">
                 {sale.serial}
               </span>
-            </td>
-            <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-primary-700/60">
-              {sale.sessionId}
             </td>
             <td className="px-6 py-4 whitespace-nowrap text-sm text-primary-700/60 line-through">
               ₹{sale.sellingPrice.toFixed(2)}
@@ -157,11 +153,6 @@ export default function Sales() {
                 <th className="text-left text-xs font-semibold text-primary-700/60 uppercase tracking-wide px-6 py-3">
                   <div className="flex items-center gap-1.5">
                     <Tag size={14} /> Serial
-                  </div>
-                </th>
-                <th className="text-left text-xs font-semibold text-primary-700/60 uppercase tracking-wide px-6 py-3">
-                  <div className="flex items-center gap-1.5">
-                    <Hash size={14} /> Session ID
                   </div>
                 </th>
                 <th className="text-left text-xs font-semibold text-primary-700/60 uppercase tracking-wide px-6 py-3">
