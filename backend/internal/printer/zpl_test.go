@@ -158,8 +158,8 @@ func TestGenerateWatchTagZPL_Clock48x48PriceRow(t *testing.T) {
 	if !strings.Contains(clock, "^FO16,37^GB") {
 		t.Error("48x48 barcode should keep its existing position")
 	}
-	if !strings.Contains(clock, "^FO16,151^A0N,24,24^FB360,1,0,C^FDA1B2C3D4^FS") {
-		t.Error("48x48 serial should be readable text directly below the barcode")
+	if !strings.Contains(clock, "^FO72,151^A0N,24,24^FDA^FS") || !strings.Contains(clock, "^FO296,151^A0N,24,24^FD4^FS") {
+		t.Error("48x48 serial should be centered text with 1mm letter spacing directly below the barcode")
 	}
 	if !strings.Contains(clock, "^FO16,179^A0N,150,74^FB360,1,0,C^FDRs. 1500^FS") {
 		t.Error("48x48 price should sit below the serial in a centered, slightly smaller font")

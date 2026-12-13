@@ -96,9 +96,10 @@ const storeName = "Yuva Times"
 // the 48x48mm label. clockSerialDots is the height of the serial text printed
 // directly under the barcode.
 const (
-	clockPriceHeightDots = 150
-	clockPriceWidthDots  = 74
-	clockSerialDots      = 24
+	clockPriceHeightDots   = 150
+	clockPriceWidthDots    = 74
+	clockSerialDots        = 24
+	clockSerialSpacingDots = 1 * dpmm
 )
 
 // labelFields returns the ZPL field commands for one label. The label is
@@ -166,8 +167,16 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		// text, then the price as one full-width row in a large font. The store
 		// name keeps its font and alignment but sits 2mm higher.
 		serialY := barY + barH + rowGapDots
-		bars += fmt.Sprintf("^FO%d,%d^A0N,%d,%d^FB%d,1,0,C^FD%s^FS\n",
-			leftMargin, serialY, clockSerialDots, clockSerialDots, avail, serial)
+		// ZPL has no letter-spacing command, so each character is placed in its
+		// own field, advancing one cell plus 1mm, and the run is centered.
+		runes := []rune(serial)
+		serialAdvance := clockSerialDots + clockSerialSpacingDots
+		serialTotal := len(runes)*serialAdvance - clockSerialSpacingDots
+		serialX := leftMargin + (avail-serialTotal)/2
+		for i, ch := range runes {
+			bars += fmt.Sprintf("^FO%d,%d^A0N,%d,%d^FD%c^FS\n",
+				serialX+i*serialAdvance, serialY, clockSerialDots, clockSerialDots, ch)
+		}
 		amountFont = clockPriceHeightDots
 		amountFontW = clockPriceWidthDots
 		amountWidth = avail
