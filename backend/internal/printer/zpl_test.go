@@ -155,11 +155,17 @@ func TestGenerateWatchTagZPL_50x25mmTopTextAndBarcodeMoveUpward(t *testing.T) {
 func TestGenerateWatchTagZPL_Clock48x48PriceRow(t *testing.T) {
 	clock := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 48, 48)
 
-	if !strings.Contains(clock, "^FO16,151^A0N,180,88^FB360,1,0,C^FDRs. 1500^FS") {
-		t.Error("48x48 price should be one full-width centered row in a large font below the barcode")
+	if !strings.Contains(clock, "^FO16,37^GB") {
+		t.Error("48x48 barcode should keep its existing position")
 	}
-	if !strings.Contains(clock, "^FO16,351^A0N,33,33^FB360,1,0,R^FD"+storeName+"^FS") {
-		t.Error("48x48 Yuva Times should sit on its own line at the existing font size and bottom position")
+	if !strings.Contains(clock, "^FO16,151^A0N,24,24^FB360,1,0,C^FDA1B2C3D4^FS") {
+		t.Error("48x48 serial should be readable text directly below the barcode")
+	}
+	if !strings.Contains(clock, "^FO16,179^A0N,150,74^FB360,1,0,C^FDRs. 1500^FS") {
+		t.Error("48x48 price should sit below the serial in a centered, slightly smaller font")
+	}
+	if !strings.Contains(clock, "^FO16,335^A0N,33,33^FB360,1,0,R^FD"+storeName+"^FS") {
+		t.Error("48x48 Yuva Times should sit 2mm higher (y=351 -> 335) at the existing font size")
 	}
 }
 
