@@ -169,6 +169,23 @@ func TestGenerateWatchTagZPL_Clock48x48PriceRow(t *testing.T) {
 	}
 }
 
+func TestGenerateWatchTagZPL_48x24SerialRow(t *testing.T) {
+	watch := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 48, 24)
+
+	if !strings.Contains(watch, "^FO16,8^A0N,32,32^FB180,1,0,L^FDTestBrand^FS") {
+		t.Error("48x24 brand should start at the 1mm top margin (y=8)")
+	}
+	if !strings.Contains(watch, "^FO16,44^GB5,84,5^FS") {
+		t.Error("48x24 barcode should start at y=44 with an 84-dot height")
+	}
+	if strings.Contains(watch, ",110,") {
+		t.Error("48x24 barcode should no longer use the 110-dot height")
+	}
+	if !strings.Contains(watch, "^FO72,132^A0N,24,24^FDA^FS") || !strings.Contains(watch, "^FO296,132^A0N,24,24^FD4^FS") {
+		t.Error("48x24 serial should be centered with 1mm letter spacing on its own row (y=132)")
+	}
+}
+
 func TestGenerateWatchTagZPL_48x24LayoutUnchanged(t *testing.T) {
 	watch := GenerateWatchTagZPL("TestBrand", "TestModel", "1500", "A1B2C3D4", 48, 24)
 

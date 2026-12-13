@@ -56,6 +56,17 @@ func stickerRows(w, h int) (font, topY, barY, barH, bottomY int) {
 		return
 	}
 
+	if w == 384 && h == 192 {
+		// 48x24mm: 1mm top margin, and a shorter barcode leaves room for the
+		// serial row between the barcode and the bottom text.
+		font = 32
+		topY = edgeMarginDots
+		barY = topY + font + rowGapDots
+		barH = 84
+		bottomY = h - edgeMarginDots - font + shiftDownDots
+		return
+	}
+
 	font = min(h/6, maxFontDots)
 	topY = 0
 	barY = topY + font + rowGapDots
@@ -101,6 +112,21 @@ const (
 	clockSerialDots        = 24
 	clockSerialSpacingDots = 1 * dpmm
 )
+
+// serialRowFields prints serial as one field per character, each advancing by
+// the character size plus 1mm (ZPL has no letter-spacing command). The run is
+// centered within avail dots starting at x, on the row at y.
+func serialRowFields(x, y, avail int, serial string) string {
+	runes := []rune(serial)
+	advance := clockSerialDots + clockSerialSpacingDots
+	total := len(runes)*advance - clockSerialSpacingDots
+	startX := x + (avail-total)/2
+	var out string
+	for i, ch := range runes {
+		out += fmt.Sprintf("^FO%d,%d^A0N,%d,%d^FD%c^FS\n", startX+i*advance, y, clockSerialDots, clockSerialDots, ch)
+	}
+	return out
+}
 
 // labelFields returns the ZPL field commands for one label. The label is
 // w dots wide and h dots tall. Layout:
@@ -162,21 +188,17 @@ func labelFields(w, h int, brand, model, price, serial string) string {
 		storeAlignment = "C"
 		storeX = leftMargin
 	}
+	if w == 384 && h == 192 {
+		// 48x24mm: the serial sits in its own row between the barcode and the
+		// bottom text.
+		bars += serialRowFields(leftMargin, barY+barH+rowGapDots, avail, serial)
+	}
 	if w == 384 && h == 384 {
 		// 48x48mm (Clock): the barcode is followed by its serial as readable
 		// text, then the price as one full-width row in a large font. The store
 		// name keeps its font and alignment but sits 2mm higher.
 		serialY := barY + barH + rowGapDots
-		// ZPL has no letter-spacing command, so each character is placed in its
-		// own field, advancing one cell plus 1mm, and the run is centered.
-		runes := []rune(serial)
-		serialAdvance := clockSerialDots + clockSerialSpacingDots
-		serialTotal := len(runes)*serialAdvance - clockSerialSpacingDots
-		serialX := leftMargin + (avail-serialTotal)/2
-		for i, ch := range runes {
-			bars += fmt.Sprintf("^FO%d,%d^A0N,%d,%d^FD%c^FS\n",
-				serialX+i*serialAdvance, serialY, clockSerialDots, clockSerialDots, ch)
-		}
+		bars += serialRowFields(leftMargin, serialY, avail, serial)
 		amountFont = clockPriceHeightDots
 		amountFontW = clockPriceWidthDots
 		amountWidth = avail
