@@ -61,7 +61,7 @@ export default function ProductItems() {
   // Cart awareness — optimistic state.
   // Select the Set itself (not the isInCart method) so the component
   // re-renders when serials are added/removed optimistically.
-  const cartSerials = useCartStore((state) => state._cartSerials);
+  const cartSerials = useCartStore((state) => state.cartSerials);
   const addToast = useToastStore((state) => state.addToast);
 
   // Query client for optimistic cache updates (delete rollback)

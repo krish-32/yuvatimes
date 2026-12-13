@@ -63,7 +63,7 @@ export default function POS() {
       // Generate the A5 bill ZPL and show a preview with print/share options.
       const receiptData = {
         storeName: "YUVA TIMES",
-        sessionId: data.invoiceNumber || activeSessionId,
+        sessionId: data?.data?.invoiceNumber || activeSessionId,
         items,
         subtotal,
         discountAmount: calculatedDiscountAmount,
@@ -134,6 +134,8 @@ export default function POS() {
     } else {
       discountAmt = discount;
     }
+    // Keep the discount within [0, subtotal]; the server rejects anything outside that range.
+    discountAmt = Math.min(Math.max(discountAmt, 0), calculatedSubtotal);
 
     return {
       subtotal: calculatedSubtotal,

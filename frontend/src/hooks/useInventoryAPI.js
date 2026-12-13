@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dashboardService, inventoryService } from "../api/apiCalls";
 import { dashboardKeys, inventoryKeys } from "../lib/queryClient";
+import { unwrapList } from "../utils/helpers";
 
 /** Helper: invalidate both inventory and dashboard caches */
 const invalidateAll = (queryClient) => {
@@ -27,7 +28,7 @@ export function useProducts(search = "") {
     queryKey: inventoryKeys.products(search),
     queryFn: async () => {
       const response = await inventoryService.getProducts(search);
-      return Array.isArray(response) ? response : response.data || [];
+      return unwrapList(response);
     },
   });
 }
@@ -57,7 +58,7 @@ export function useDraftBatches() {
     queryKey: inventoryKeys.draftBatches(),
     queryFn: async () => {
       const response = await inventoryService.getDraftBatches();
-      return Array.isArray(response) ? response : response.data || [];
+      return unwrapList(response);
     },
   });
 }
@@ -122,7 +123,7 @@ export function useProductItems(productId) {
     queryKey: inventoryKeys.productItems(productId),
     queryFn: async () => {
       const response = await inventoryService.getProductItems(productId);
-      return Array.isArray(response) ? response : response.data || [];
+      return unwrapList(response);
     },
     enabled: !!productId,
   });

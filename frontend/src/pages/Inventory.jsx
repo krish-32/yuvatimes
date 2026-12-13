@@ -42,6 +42,7 @@ import {
   PRODUCT_TYPES,
   OTHERS_TYPE,
   getLabelSizeForType,
+  getBrandModelLimits,
   splitProductType,
   joinProductType,
   validateProductForm,
@@ -147,8 +148,8 @@ export default function Inventory() {
       ...splitProductType(product.productType || ""),
       brand: product.brand || "",
       model: product.model || "",
-      purchasePrice: product.purchasePrice || "",
-      sellingPrice: product.sellingPrice || "",
+      purchasePrice: product.purchasePrice ?? "",
+      sellingPrice: product.sellingPrice ?? "",
     });
     setEditErrors({});
     setEditError(null);
@@ -932,6 +933,7 @@ export default function Inventory() {
               value={batchForm.brand}
               onChange={(e) => updateBatchField("brand", e.target.value)}
               placeholder="e.g. Rolex"
+              maxLength={getBrandModelLimits(batchForm.productType).brand}
               error={batchErrors.brand}
             />
             <GlassInput
@@ -939,6 +941,7 @@ export default function Inventory() {
               value={batchForm.model}
               onChange={(e) => updateBatchField("model", e.target.value)}
               placeholder="e.g. Submariner"
+              maxLength={getBrandModelLimits(batchForm.productType).model}
               error={batchErrors.model}
             />
             <GlassInput
@@ -1038,6 +1041,7 @@ export default function Inventory() {
               value={editForm.brand}
               onChange={(e) => updateEditField("brand", e.target.value)}
               placeholder="e.g. Rolex"
+              maxLength={getBrandModelLimits(editForm.productType).brand}
               error={editErrors.brand}
             />
             <GlassInput
@@ -1045,6 +1049,7 @@ export default function Inventory() {
               value={editForm.model}
               onChange={(e) => updateEditField("model", e.target.value)}
               placeholder="e.g. Submariner"
+              maxLength={getBrandModelLimits(editForm.productType).model}
               error={editErrors.model}
             />
             <div className="grid grid-cols-2 gap-4">

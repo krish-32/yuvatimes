@@ -27,6 +27,19 @@ func setup(t *testing.T) (http.Handler, *repository.Repository) {
 	return router.New(handlers.NewHandler(repo)), repo
 }
 
+// TestRejectsZPLControlCharacters ensures ^ and ~ never reach the ZPL generator.
+func TestRejectsZPLControlCharacters(t *testing.T) {
+	h, _ := setup(t)
+	generate := `{"productType":"Watch","brand":"Seiko^XZ","model":"M","quantity":1,"purchasePrice":1,"sellingPrice":2}`
+	if rec := call(h, http.MethodPost, "/api/inventory/barcode-batches", generate); rec.Code != http.StatusBadRequest {
+		t.Fatalf("generate: status %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	print := `{"brand":"Seiko","serials":["A1^FS"]}`
+	if rec := call(h, http.MethodPost, "/api/v1/barcodes/print-zpl", print); rec.Code != http.StatusBadRequest {
+		t.Fatalf("print: status %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
 // stock creates a product with the given serials and commits them to IN_STOCK.
 func stock(t *testing.T, repo *repository.Repository, batch, model string, sellingPrice float64, serials ...string) {
 	t.Helper()

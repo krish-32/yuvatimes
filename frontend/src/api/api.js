@@ -1,6 +1,5 @@
 import axios from "axios";
-
-const API_BASE_URL = "https://yuvatimes.onrender.com";
+import { API_BASE_URL } from "../constants";
 
 const api = axios.create({
   baseURL: API_BASE_URL,

@@ -13,6 +13,8 @@ import (
 	"backend/internal/models"
 
 	"github.com/google/uuid"
+	// Registers the sqlite3 driver that libsql uses for file: URLs (local dev).
+	_ "github.com/mattn/go-sqlite3"
 	_ "github.com/tursodatabase/libsql-client-go/libsql"
 )
 
@@ -422,7 +424,7 @@ func (r *Repository) GetProductsSummary(ctx context.Context, page, limit int, se
 		args = append(args, wildcard, wildcard, wildcard)
 	}
 
-	baseQuery += " GROUP BY p.id ORDER BY p.created_at DESC LIMIT ? OFFSET ?"
+	baseQuery += " GROUP BY p.id ORDER BY p.created_at DESC, p.id LIMIT ? OFFSET ?"
 	args = append(args, limit, (page-1)*limit)
 
 	rows, err := r.DB.QueryContext(ctx, baseQuery, args...)
@@ -452,6 +454,17 @@ func (r *Repository) GetProductsSummary(ctx context.Context, page, limit int, se
 }
 
 func (r *Repository) UpdateProduct(ctx context.Context, id, pType, brand, model string, purchasePrice, sellingPrice float64) error {
+	// UNIQUE is case-sensitive, but CreateBarcodeBatch matches products case-insensitively.
+	// Reject case-only variants here so both paths agree on what counts as the same product.
+	var dupID string
+	err := r.DB.QueryRowContext(ctx, `SELECT id FROM products WHERE id <> ? AND product_type = ? COLLATE NOCASE AND brand = ? COLLATE NOCASE AND model = ? COLLATE NOCASE AND purchase_price = ? AND selling_price = ? LIMIT 1`, id, pType, brand, model, purchasePrice, sellingPrice).Scan(&dupID)
+	if err == nil {
+		return fmt.Errorf("%w: product %s", ErrDuplicateProduct, id)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
 	query := `
 		UPDATE products 
 		SET product_type = ?, brand = ?, model = ?, purchase_price = ?, selling_price = ?

@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"backend/internal/config"
 	"backend/internal/handlers"
@@ -21,8 +22,13 @@ func main() {
 	h := handlers.NewHandler(repo)
 	r := router.New(h)
 
+	srv := &http.Server{
+		Addr:              cfg.Port,
+		Handler:           r,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 	log.Printf("backend listening on port %s", cfg.Port)
-	if err := http.ListenAndServe(cfg.Port, r); err != nil {
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
 }

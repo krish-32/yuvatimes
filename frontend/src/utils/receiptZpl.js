@@ -138,7 +138,11 @@ export function generateReceiptZpl(data) {
   // Group identical items
   const groupedItems = {};
   items.forEach((item) => {
-    const itemName = `${item.brand || "Item"} ${item.model || ""}`;
+    // Strip ZPL control characters: older rows may predate backend validation of ^ and ~.
+    const itemName = `${item.brand || "Item"} ${item.model || ""}`.replace(
+      /[\^~]/g,
+      "",
+    );
     const price = Number(item.sellingPrice || item.price || 0);
     const key = `${itemName}_${price}`;
 

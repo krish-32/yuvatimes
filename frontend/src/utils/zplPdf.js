@@ -4,16 +4,16 @@
  * Web Share API (navigator.share).
  */
 
-const LABELARY_URL = "https://api.labelary.com/v1/printers/8dpmm/labels/";
+import { DEFAULT_LABEL_SIZE, LABELARY_LABELS_URL } from "../constants";
 
 /**
  * Convert a ZPL string to a PDF Blob via the Labelary rendering API.
  * @param {string} zpl - The ZPL command string.
- * @param {string} [size="2x1"] - Label size in inches (WxH), e.g. "2x1".
+ * @param {string} [size=DEFAULT_LABEL_SIZE] - Label size in inches (WxH), e.g. "2x1".
  * @returns {Promise<Blob>} The rendered PDF as a Blob.
  */
-export async function zplToPdfBlob(zpl, size = "2x1") {
-  const response = await fetch(`${LABELARY_URL}${size}/`, {
+export async function zplToPdfBlob(zpl, size = DEFAULT_LABEL_SIZE) {
+  const response = await fetch(`${LABELARY_LABELS_URL}${size}/`, {
     method: "POST",
     headers: {
       Accept: "application/pdf",

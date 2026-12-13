@@ -54,6 +54,11 @@ func (h *Handler) GenerateZPL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if hasZPLControlChars(req.Brand, req.Model, req.Price, req.Serial) {
+		respondError(w, http.StatusBadRequest, "Brand, model, price and serial cannot contain ^ or ~.")
+		return
+	}
+
 	widthMM, heightMM := parseSize(req.Size)
 
 	zpl := printer.GenerateWatchTagZPL(
@@ -92,6 +97,11 @@ func (h *Handler) PrintZPL(w http.ResponseWriter, r *http.Request) {
 
 	if len(req.Serials) == 0 || req.Brand == "" {
 		respondError(w, http.StatusBadRequest, "Brand and at least one serial are required.")
+		return
+	}
+
+	if hasZPLControlChars(req.Brand, req.Model, req.Price) || hasZPLControlChars(req.Serials...) {
+		respondError(w, http.StatusBadRequest, "Brand, model, price and serials cannot contain ^ or ~.")
 		return
 	}
 

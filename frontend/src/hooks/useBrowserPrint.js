@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from "react";
+import { DEFAULT_LABEL_SIZE } from "../constants";
+import { zplToPdfBlob } from "../utils/zplPdf";
 
 /**
  * Custom hook for printing ZPL using standard browser print dialog via Labelary
@@ -22,7 +24,7 @@ export function useBrowserPrint() {
     };
   }, []);
 
-  const printZpl = async (zplString, size = "2x1") => {
+  const printZpl = async (zplString, size = DEFAULT_LABEL_SIZE) => {
     setIsPrinting(true);
     setPrinterError(null);
 
@@ -37,25 +39,7 @@ export function useBrowserPrint() {
       if (cleanupTimerRef.current) clearTimeout(cleanupTimerRef.current);
 
       // 1. Request a multi-page PDF from Labelary
-      const response = await fetch(
-        `https://api.labelary.com/v1/printers/8dpmm/labels/${size}/`,
-        {
-          method: "POST",
-          headers: {
-            Accept: "application/pdf",
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: zplString,
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "Could not create the label preview. Please try again.",
-        );
-      }
-
-      const blob = await response.blob();
+      const blob = await zplToPdfBlob(zplString, size);
       const pdfUrl = URL.createObjectURL(blob);
 
       // 2. Create a hidden iframe to hold the PDF

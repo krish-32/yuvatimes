@@ -1,14 +1,7 @@
 import api from "./api";
+import { SALES_PAGE_SIZE } from "../constants";
+import { generateUUID } from "../utils/helpers";
 
-const generateUUID = () => {
-  return typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-        const r = (Math.random() * 16) | 0;
-        const v = c === "x" ? r : (r & 0x3) | 0x8;
-        return v.toString(16);
-      });
-};
 // ==========================================
 // DASHBOARD
 // ==========================================
@@ -72,7 +65,7 @@ export const posService = {
 // SALES HISTORY
 // ==========================================
 export const salesService = {
-  getSales: async (limit = 50, offset = 0) => {
+  getSales: async (limit = SALES_PAGE_SIZE, offset = 0) => {
     const response = await api.get(
       `/api/sales?limit=${limit}&offset=${offset}`,
     );

@@ -11,25 +11,25 @@ import { create } from "zustand";
  */
 export const useCartStore = create((set, get) => ({
   /** @type {Set<string>} serial numbers currently in any cart */
-  _cartSerials: new Set(),
+  cartSerials: new Set(),
 
   /** Check if a serial is in the cart */
-  isInCart: (serial) => get()._cartSerials.has(serial),
+  isInCart: (serial) => get().cartSerials.has(serial),
 
   /** Optimistically add a serial to cart tracking */
   addSerial: (serial) =>
     set((state) => {
-      const next = new Set(state._cartSerials);
+      const next = new Set(state.cartSerials);
       next.add(serial);
-      return { _cartSerials: next };
+      return { cartSerials: next };
     }),
 
   /** Optimistically remove a serial from cart tracking */
   removeSerial: (serial) =>
     set((state) => {
-      const next = new Set(state._cartSerials);
+      const next = new Set(state.cartSerials);
       next.delete(serial);
-      return { _cartSerials: next };
+      return { cartSerials: next };
     }),
 
   /**
@@ -37,5 +37,5 @@ export const useCartStore = create((set, get) => ({
    * Called after fetching updated session data from backend.
    * @param {string[]} serials
    */
-  syncSerials: (serials) => set({ _cartSerials: new Set(serials) }),
+  syncSerials: (serials) => set({ cartSerials: new Set(serials) }),
 }));

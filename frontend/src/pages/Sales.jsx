@@ -89,10 +89,7 @@ export default function Sales() {
               ₹{sale.sellingPrice.toFixed(2)}
             </td>
             <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-primary-800">
-              ₹
-              {sale.soldPrice
-                ? sale.soldPrice.toFixed(2)
-                : sale.sellingPrice.toFixed(2)}
+              ₹{(sale.soldPrice ?? sale.sellingPrice).toFixed(2)}
             </td>
           </tr>
         ))}

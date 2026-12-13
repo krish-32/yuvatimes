@@ -7,9 +7,26 @@ export const PRODUCT_TYPES = ["Watch", "Clock", "Others"];
 export const OTHERS_TYPE = "Others";
 
 export const MAX_TYPE_LENGTH = 100;
-export const MAX_BRAND_LENGTH = 100;
-export const MAX_MODEL_LENGTH = 200;
 export const MAX_QUANTITY = 500;
+
+export const CLOCK_TYPE = "Clock";
+
+// Brand and model character limits. Clock labels are smaller, so clocks allow fewer characters.
+const BRAND_MODEL_LIMITS = {
+  standard: { brand: 12, model: 12 },
+  clock: { brand: 8, model: 11 },
+};
+
+/** Returns the brand and model character limits for a product type. */
+export function getBrandModelLimits(productType) {
+  return productType === CLOCK_TYPE
+    ? BRAND_MODEL_LIMITS.clock
+    : BRAND_MODEL_LIMITS.standard;
+}
+
+// ZPL reads ^ and ~ as command characters, so brand and model cannot contain them.
+const ZPL_CONTROL_PATTERN = /[\^~]/;
+const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/;
 
 // Label size (mm) per product type. Custom "Others" categories use the Others size.
 const LABEL_SIZE_BY_TYPE = {
@@ -41,12 +58,12 @@ export function joinProductType({ productType, customCategory }) {
 }
 
 function getPriceError(value, label) {
-  if (value === null || value === undefined || String(value).trim() === "") {
+  const text = String(value ?? "").trim();
+  if (!text) {
     return `${label} is required.`;
   }
-  const number = Number(value);
-  if (!Number.isFinite(number) || number < 0) {
-    return "Enter a price of 0 or more.";
+  if (!PRICE_PATTERN.test(text)) {
+    return "Enter a price of 0 or more, with up to 2 decimal places.";
   }
   return null;
 }
@@ -76,18 +93,24 @@ export function validateProductForm(form, { withQuantity = false } = {}) {
     }
   }
 
+  const limits = getBrandModelLimits(form.productType);
+
   const brand = form.brand.trim();
   if (!brand) {
     errors.brand = "Brand is required.";
-  } else if (brand.length > MAX_BRAND_LENGTH) {
-    errors.brand = `Brand must be ${MAX_BRAND_LENGTH} characters or fewer.`;
+  } else if (brand.length > limits.brand) {
+    errors.brand = `Brand must be ${limits.brand} characters or fewer.`;
+  } else if (ZPL_CONTROL_PATTERN.test(brand)) {
+    errors.brand = "Brand cannot contain ^ or ~.";
   }
 
   const model = form.model.trim();
   if (!model) {
     errors.model = "Model is required.";
-  } else if (model.length > MAX_MODEL_LENGTH) {
-    errors.model = `Model must be ${MAX_MODEL_LENGTH} characters or fewer.`;
+  } else if (model.length > limits.model) {
+    errors.model = `Model must be ${limits.model} characters or fewer.`;
+  } else if (ZPL_CONTROL_PATTERN.test(model)) {
+    errors.model = "Model cannot contain ^ or ~.";
   }
 
   const purchasePriceError = getPriceError(

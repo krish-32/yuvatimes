@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"backend/internal/models"
 	"backend/internal/repository"
@@ -43,6 +44,34 @@ func serverError(w http.ResponseWriter, message string, err error) {
 	respondError(w, http.StatusInternalServerError, message)
 }
 
+// hasZPLControlChars reports whether any value contains ^ or ~, which ZPL reads
+// as command characters when the value is written into a label.
+func hasZPLControlChars(values ...string) bool {
+	for _, value := range values {
+		if strings.ContainsAny(value, "^~") {
+			return true
+		}
+	}
+	return false
+}
+
+// brandModelLengthError returns a client message when brand or model is longer than the limit
+// for the product type, or "" when both fit. Clock labels allow fewer characters than watches
+// and other categories. The limits match the frontend in utils/productForm.js.
+func brandModelLengthError(productType, brand, model string) string {
+	brandMax, modelMax := 12, 12
+	if strings.EqualFold(strings.TrimSpace(productType), "clock") {
+		brandMax, modelMax = 8, 11
+	}
+	if utf8.RuneCountInString(brand) > brandMax {
+		return fmt.Sprintf("Brand must be %d characters or fewer.", brandMax)
+	}
+	if utf8.RuneCountInString(model) > modelMax {
+		return fmt.Sprintf("Model must be %d characters or fewer.", modelMax)
+	}
+	return ""
+}
+
 func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ProductType   string  `json:"productType"`
@@ -64,12 +93,21 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "You can generate at most 500 barcodes at a time.")
 		return
 	}
-	if len(req.ProductType) > 100 || len(req.Brand) > 100 || len(req.Model) > 200 {
-		respondError(w, http.StatusBadRequest, "Product type and brand must be 100 characters or fewer, and model must be 200 characters or fewer.")
+	if len(req.ProductType) > 100 {
+		respondError(w, http.StatusBadRequest, "Product type must be 100 characters or fewer.")
+		return
+	}
+	if msg := brandModelLengthError(req.ProductType, req.Brand, req.Model); msg != "" {
+		respondError(w, http.StatusBadRequest, msg)
 		return
 	}
 	if req.PurchasePrice < 0 || req.SellingPrice < 0 {
 		respondError(w, http.StatusBadRequest, "Prices cannot be negative.")
+		return
+	}
+
+	if hasZPLControlChars(req.Brand, req.Model) {
+		respondError(w, http.StatusBadRequest, "Brand and model cannot contain ^ or ~.")
 		return
 	}
 
@@ -119,7 +157,7 @@ func (h *Handler) GenerateBarcodes(w http.ResponseWriter, r *http.Request) {
 	prod, err := h.Repo.CreateBarcodeBatch(r.Context(), batchID, req.ProductType, req.Brand, req.Model, req.PurchasePrice, req.SellingPrice, barcodes)
 	if err != nil {
 		if errors.Is(err, repository.ErrConflict) {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondError(w, http.StatusConflict, err.Error())
 			return
 		}
 		serverError(w, "Could not save the barcode batch. Please try again.", err)
@@ -273,12 +311,21 @@ func (h *Handler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "Product type, brand and model are required.")
 		return
 	}
-	if len(req.ProductType) > 100 || len(req.Brand) > 100 || len(req.Model) > 200 {
-		respondError(w, http.StatusBadRequest, "Product type and brand must be 100 characters or fewer, and model must be 200 characters or fewer.")
+	if len(req.ProductType) > 100 {
+		respondError(w, http.StatusBadRequest, "Product type must be 100 characters or fewer.")
+		return
+	}
+	if msg := brandModelLengthError(req.ProductType, req.Brand, req.Model); msg != "" {
+		respondError(w, http.StatusBadRequest, msg)
 		return
 	}
 	if req.PurchasePrice < 0 || req.SellingPrice < 0 {
 		respondError(w, http.StatusBadRequest, "Prices cannot be negative.")
+		return
+	}
+
+	if hasZPLControlChars(req.Brand, req.Model) {
+		respondError(w, http.StatusBadRequest, "Brand and model cannot contain ^ or ~.")
 		return
 	}
 
@@ -449,6 +496,15 @@ func (h *Handler) GetSales(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// csvSafe prefixes text that spreadsheet apps would run as a formula, so staff-entered
+// brand or model values cannot execute when the export is opened.
+func csvSafe(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}
+
 // ExportSales builds the sales CSV without deleting anything. The client calls PurgeSales with
 // the returned serials only after the file has been saved.
 func (h *Handler) ExportSales(w http.ResponseWriter, r *http.Request) {
@@ -474,9 +530,9 @@ func (h *Handler) ExportSales(w http.ResponseWriter, r *http.Request) {
 			rec.Status,
 			rec.SessionID,
 			rec.SoldAt,
-			rec.ProductType,
-			rec.Brand,
-			rec.Model,
+			csvSafe(rec.ProductType),
+			csvSafe(rec.Brand),
+			csvSafe(rec.Model),
 			fmt.Sprintf("%v", rec.PurchasePrice),
 			fmt.Sprintf("%v", rec.SellingPrice),
 		}); err != nil {

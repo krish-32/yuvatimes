@@ -15,7 +15,7 @@ import { persist } from "zustand/middleware";
  * @returns {string} The generated session ID.
  */
 function generateSessionId() {
-  const ts = Date.now().toString(36);
+  const timestamp = Date.now().toString(36);
 
   if (
     !globalThis.crypto ||
@@ -26,12 +26,14 @@ function generateSessionId() {
     );
   }
 
-  const rand = Array.from(globalThis.crypto.getRandomValues(new Uint32Array(3)))
+  const randomPart = Array.from(
+    globalThis.crypto.getRandomValues(new Uint32Array(3)),
+  )
     .map((value) => value.toString(36))
     .join("")
     .slice(0, 6);
 
-  return `pos-${ts}-${rand}`;
+  return `pos-${timestamp}-${randomPart}`;
 }
 
 /**
